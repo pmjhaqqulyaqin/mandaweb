@@ -1,0 +1,9 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mandaweb
+    restart: always
+    ports:
+      - "3081:80"

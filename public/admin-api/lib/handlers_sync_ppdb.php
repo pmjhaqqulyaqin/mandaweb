@@ -270,6 +270,142 @@ function mw_safe_import_url(string $raw): string
     return '/';
 }
 
+function mw_resolve_import_image_url(string $raw): string
+{
+    $trimmed = trim($raw);
+    if ($trimmed === '') {
+        return '';
+    }
+    if (str_starts_with(strtolower($trimmed), 'data:image/')) {
+        return mw_store_base64_image_to_media($trimmed) ?? '';
+    }
+    $mirrored = mw_mirror_legacy_asset_to_local($trimmed, false);
+    if ($mirrored !== null) {
+        return $mirrored['publicUrl'];
+    }
+    return mw_safe_import_url($trimmed);
+}
+
+function mw_resolve_import_html(string $rawHtml): string
+{
+    $step1 = mw_extract_embedded_images_to_media($rawHtml);
+    $step2 = mw_extract_legacy_urls_in_html($step1);
+    return mw_sanitize_html($step2);
+}
+
+function mw_handle_localize_media(PDO $pdo, array $admin): void
+{
+    $migrated = ['settings' => 0, 'news' => 0, 'gallery' => 0, 'pages' => 0, 'announcements' => 0, 'downloads' => 0, 'ppdb' => 0];
+    $now = mw_now_iso();
+
+    $pdo->beginTransaction();
+    try {
+        // 1. Settings hero images
+        $stmtSet = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ('hero_image_1','hero_image_2','hero_image_3','hero_image_4')");
+        $updSet = $pdo->prepare('UPDATE site_settings SET setting_value = ?, updated_at = ? WHERE setting_key = ?');
+        foreach ($stmtSet->fetchAll() as $row) {
+            $old = (string)($row['setting_value'] ?? '');
+            $mirrored = mw_mirror_legacy_asset_to_local($old, false);
+            if ($mirrored !== null && $mirrored['publicUrl'] !== $old) {
+                $updSet->execute([$mirrored['publicUrl'], $now, $row['setting_key']]);
+                $migrated['settings']++;
+            }
+        }
+
+        // 2. News content + cover
+        $updNews = $pdo->prepare('UPDATE site_news SET content = ?, image_url = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, content, image_url FROM site_news')->fetchAll() as $row) {
+            $oldContent = (string)$row['content'];
+            $oldImg = (string)($row['image_url'] ?? '');
+            $newContent = mw_sanitize_html(mw_extract_legacy_urls_in_html(mw_extract_embedded_images_to_media($oldContent)));
+            $newImg = $oldImg !== '' ? mw_resolve_import_image_url($oldImg) : '';
+            if ($newImg === '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $newContent, $im)) {
+                $newImg = mw_safe_import_url($im[1]);
+            }
+            if ($newContent !== $oldContent || $newImg !== $oldImg) {
+                $updNews->execute([$newContent, $newImg, $now, $row['id']]);
+                $migrated['news']++;
+            }
+        }
+
+        // 3. Gallery
+        $updGal = $pdo->prepare('UPDATE site_gallery SET url = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, url FROM site_gallery')->fetchAll() as $row) {
+            $oldUrl = (string)$row['url'];
+            $newUrl = mw_resolve_import_image_url($oldUrl);
+            if ($newUrl !== '' && $newUrl !== $oldUrl) {
+                $updGal->execute([$newUrl, $now, $row['id']]);
+                $migrated['gallery']++;
+            }
+        }
+
+        // 4. Pages
+        $updPage = $pdo->prepare('UPDATE site_pages SET cover_image = ?, content = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, cover_image, content FROM site_pages')->fetchAll() as $row) {
+            $oldCover = (string)($row['cover_image'] ?? '');
+            $oldContent = (string)$row['content'];
+            $newCover = $oldCover !== '' ? mw_resolve_import_image_url($oldCover) : '';
+            $newContent = mw_resolve_import_html($oldContent);
+            if ($newCover !== $oldCover || $newContent !== $oldContent) {
+                $updPage->execute([$newCover, $newContent, $now, $row['id']]);
+                $migrated['pages']++;
+            }
+        }
+
+        // 5. Announcements
+        $updAnn = $pdo->prepare('UPDATE site_announcements SET image_url = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, image_url FROM site_announcements')->fetchAll() as $row) {
+            $oldImg = (string)($row['image_url'] ?? '');
+            if ($oldImg !== '') {
+                $newImg = mw_resolve_import_image_url($oldImg);
+                if ($newImg !== '' && $newImg !== $oldImg) {
+                    $updAnn->execute([$newImg, $now, $row['id']]);
+                    $migrated['announcements']++;
+                }
+            }
+        }
+
+        // 6. Downloads
+        $updDl = $pdo->prepare('UPDATE site_downloads SET stored_name = ?, file_path = ?, file_size = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, stored_name, file_path FROM site_downloads')->fetchAll() as $row) {
+            if (!empty($row['stored_name'])) {
+                continue;
+            }
+            $mirrored = mw_mirror_legacy_asset_to_local((string)$row['file_path'], true);
+            if ($mirrored !== null) {
+                $localPath = '/admin-api/public/downloads/' . $row['id'] . '/file';
+                $updDl->execute([$mirrored['storedName'], $localPath, $mirrored['size'], $now, $row['id']]);
+                $migrated['downloads']++;
+            }
+        }
+
+        // 7. PPDB brosur
+        $ppdbRow = $pdo->query("SELECT config_json FROM site_ppdb WHERE id = 'default' LIMIT 1")->fetch();
+        if ($ppdbRow) {
+            $cfg = json_decode((string)$ppdbRow['config_json'], true);
+            if (is_array($cfg) && !empty($cfg['brosurUrl'])) {
+                $mirrored = mw_mirror_legacy_asset_to_local((string)$cfg['brosurUrl'], false);
+                if ($mirrored !== null) {
+                    $cfg['brosurUrl'] = $mirrored['publicUrl'];
+                    $json = json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $pdo->prepare("UPDATE site_ppdb SET config_json = ?, updated_at = ? WHERE id = 'default'")->execute([$json, $now]);
+                    $migrated['ppdb'] = 1;
+                }
+            }
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    mw_audit_log($admin['id'], $admin['username'], 'MEDIA_LOCALIZED', 'system', null, json_encode($migrated) ?: '');
+    mw_json(['message' => 'Aset media berhasil dilokalkan ke penyimpanan mandiri.', 'localized' => $migrated]);
+}
+
 function mw_handle_import_legacy(PDO $pdo, array $admin): void
 {
     $b = mw_read_json_body(16777216); // Up to 16 MB per batch
@@ -313,6 +449,11 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
             if (isset($st['totalBerita'])) $settingsMap['stat_total_berita'] = (string)$st['totalBerita'];
         }
         if (!empty($settingsMap)) {
+            foreach (['hero_image_1', 'hero_image_2', 'hero_image_3', 'hero_image_4'] as $hKey) {
+                if (!empty($settingsMap[$hKey]) && is_string($settingsMap[$hKey])) {
+                    $settingsMap[$hKey] = mw_resolve_import_image_url($settingsMap[$hKey]);
+                }
+            }
             $summary['settings'] = mw_save_settings_map($pdo, $settingsMap, !$overwrite);
         }
 
@@ -364,14 +505,8 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 if (!is_array($n) || empty($n['title'])) continue;
                 $id = mw_clean_text($n['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($n['title'], 200);
-                $extractedHtml = mw_extract_embedded_images_to_media((string)($n['content'] ?? ''));
-                $content = mw_sanitize_html($extractedHtml);
-                $rawImgUrl = trim((string)($n['imageUrl'] ?? ''));
-                if ($rawImgUrl !== '' && str_starts_with(strtolower($rawImgUrl), 'data:image/')) {
-                    $imgUrl = mw_store_base64_image_to_media($rawImgUrl) ?? '';
-                } else {
-                    $imgUrl = mw_safe_import_url($rawImgUrl);
-                }
+                $content = mw_resolve_import_html((string)($n['content'] ?? ''));
+                $imgUrl = mw_resolve_import_image_url((string)($n['imageUrl'] ?? ''));
                 if ($imgUrl === '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $content, $im)) {
                     $imgUrl = mw_safe_import_url($im[1]);
                 }
@@ -403,13 +538,8 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 $id = mw_clean_text($g['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($g['title'] ?? 'Dokumentasi Madrasah', 160) ?: 'Dokumentasi Madrasah';
                 $desc = mw_clean_text($g['description'] ?? '', 500);
-                $rawUrl = trim((string)$g['url']);
-                if (str_starts_with(strtolower($rawUrl), 'data:image/')) {
-                    $url = mw_store_base64_image_to_media($rawUrl) ?? '';
-                    if ($url === '') continue;
-                } else {
-                    $url = mw_safe_import_url($rawUrl);
-                }
+                $url = mw_resolve_import_image_url((string)$g['url']);
+                if ($url === '' || $url === '/') continue;
                 $cat = mw_clean_text($g['category'] ?? 'General', 60) ?: 'General';
                 $created = mw_clean_text($g['uploadedAt'] ?? $g['createdAt'] ?? $now, 40) ?: $now;
                 $stmtGal->execute([$id, $title, $desc, $url, $cat, $created, $now]);
@@ -437,14 +567,8 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 if ($slug === '') continue;
                 $title = mw_clean_text($p['title'], 180);
                 $meta = mw_clean_text($p['metaDescription'] ?? '', 300);
-                $rawCover = trim((string)($p['coverImage'] ?? ''));
-                if ($rawCover !== '' && str_starts_with(strtolower($rawCover), 'data:image/')) {
-                    $cover = mw_store_base64_image_to_media($rawCover) ?? '';
-                } else {
-                    $cover = mw_safe_import_url($rawCover);
-                }
-                $extractedPageHtml = mw_extract_embedded_images_to_media((string)($p['content'] ?? ''));
-                $content = mw_sanitize_html($extractedPageHtml);
+                $cover = mw_resolve_import_image_url((string)($p['coverImage'] ?? ''));
+                $content = mw_resolve_import_html((string)($p['content'] ?? ''));
                 $status = in_array($p['status'] ?? '', ['Published', 'Draft'], true) ? $p['status'] : 'Published';
                 $stmtPage->execute([$id, $slug, $title, $meta, $cover, $content, $status, $now, $now]);
                 $summary['pages'] += $stmtPage->rowCount();
@@ -469,12 +593,7 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 $title = mw_clean_text($a['title'], 180);
                 $desc = mw_clean_text($a['description'] ?? '', 1500);
                 $type = ($a['type'] ?? '') === 'image' ? 'image' : 'announcement';
-                $rawAnnImg = trim((string)($a['imageUrl'] ?? ''));
-                if ($rawAnnImg !== '' && str_starts_with(strtolower($rawAnnImg), 'data:image/')) {
-                    $img = mw_store_base64_image_to_media($rawAnnImg) ?? '';
-                } else {
-                    $img = mw_safe_import_url($rawAnnImg);
-                }
+                $img = mw_resolve_import_image_url((string)($a['imageUrl'] ?? ''));
                 $link = mw_safe_import_url((string)($a['linkUrl'] ?? ''));
                 $linkLabel = mw_clean_text($a['linkLabel'] ?? 'Selengkapnya', 60);
                 $stmtAnn->execute([$id, $title, $desc, $type, $img, $link, $linkLabel, 1, $now, $now]);
@@ -490,7 +609,7 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
             $dlSql = $overwrite
                 ? 'INSERT INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description, file_name = excluded.file_name, file_path = excluded.file_path, file_size = excluded.file_size, file_type = excluded.file_type, category = excluded.category, download_count = excluded.download_count, is_published = excluded.is_published, updated_at = excluded.updated_at'
+                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description, file_name = excluded.file_name, stored_name = excluded.stored_name, file_path = excluded.file_path, file_size = excluded.file_size, file_type = excluded.file_type, category = excluded.category, download_count = excluded.download_count, is_published = excluded.is_published, updated_at = excluded.updated_at'
                 : 'INSERT OR IGNORE INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
             $stmtDl = $pdo->prepare($dlSql);
@@ -501,13 +620,20 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 $desc = mw_clean_text($d['description'] ?? '', 400);
                 $fileName = mw_clean_text($d['fileName'] ?? basename((string)$d['filePath']), 180);
                 $filePath = mw_safe_import_url((string)$d['filePath']);
+                $storedName = '';
                 $fileSize = max(0, (int)($d['fileSize'] ?? 0));
+                $mirroredDl = mw_mirror_legacy_asset_to_local($filePath, true);
+                if ($mirroredDl !== null) {
+                    $storedName = $mirroredDl['storedName'];
+                    $filePath = '/admin-api/public/downloads/' . $id . '/file';
+                    $fileSize = $mirroredDl['size'];
+                }
                 $fileType = mw_clean_text($d['fileType'] ?? 'pdf', 20);
                 $cat = in_array($d['category'] ?? '', ['pdf_documents', 'project_assets', 'archive'], true) ? $d['category'] : 'pdf_documents';
                 $dlCount = max(0, (int)($d['downloadCount'] ?? 0));
                 $isPub = !isset($d['isPublished']) || (bool)$d['isPublished'] ? 1 : 0;
                 $created = mw_clean_text($d['createdAt'] ?? $now, 40) ?: $now;
-                $stmtDl->execute([$id, $title, $desc, $fileName, '', $filePath, $fileSize, $fileType, $cat, $dlCount, $isPub, 'Website Publik', $created, $now]);
+                $stmtDl->execute([$id, $title, $desc, $fileName, $storedName, $filePath, $fileSize, $fileType, $cat, $dlCount, $isPub, 'Website Publik', $created, $now]);
                 $summary['downloads'] += $stmtDl->rowCount();
             }
         }
@@ -517,6 +643,9 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
             $hasPpdb = (int)$pdo->query("SELECT COUNT(*) FROM site_ppdb WHERE id = 'default'")->fetchColumn();
             if ($overwrite || $hasPpdb === 0) {
                 $cleanPpdb = mw_sanitize_ppdb_config($b['ppdb']);
+                if (!empty($cleanPpdb['brosurUrl'])) {
+                    $cleanPpdb['brosurUrl'] = mw_resolve_import_image_url((string)$cleanPpdb['brosurUrl']);
+                }
                 $json = json_encode($cleanPpdb, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $pdo->prepare(
                     "INSERT INTO site_ppdb (id, config_json, updated_at) VALUES ('default', ?, ?)

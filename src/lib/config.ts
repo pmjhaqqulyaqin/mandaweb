@@ -11,26 +11,9 @@ export function sanitizePublicUrl(url: string): string {
     return '/';
   }
 
-  // Block accidental legacy links pointing to app.mandualotim.sch.id
+  // Strictly sever and drop any accidental links pointing to external app subdomain
   if (/^https?:\/\/app\.mandualotim\.sch\.id(\/|$)/i.test(trimmed)) {
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.pathname === '/ppdb' || parsed.pathname.startsWith('/ppdb/')) {
-        return '/ppdb';
-      }
-      if (parsed.pathname.startsWith('/services')) {
-        return '/page/layanan';
-      }
-      if (parsed.pathname === '/login') {
-        return '/login';
-      }
-      if (parsed.pathname.startsWith('/dashboard')) {
-        return '/dashboard';
-      }
-      return '/';
-    } catch {
-      return '/';
-    }
+    return '/';
   }
 
   if (/^(https?:\/\/|mailto:|tel:|#)/i.test(trimmed)) {

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useDownloads, DownloadItem } from '../hooks/api/useDownloads';
-import { ADMIN_API_BASE_URL, API_BASE_URL, SERVER_BASE } from '../lib/api';
+import { ADMIN_API_BASE_URL, resolveAssetUrl } from '../lib/api';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -82,9 +82,8 @@ export const PublicDownloadsPage = () => {
   const handleDownload = async (item: DownloadItem) => {
     const url = item.filePath?.startsWith('/admin-api/')
       ? `${ADMIN_API_BASE_URL}/public/downloads/${encodeURIComponent(item.id)}/file`
-      : item.filePath?.startsWith('/uploads/')
-        ? `${SERVER_BASE}${item.filePath}`
-        : `${API_BASE_URL}/downloads/${encodeURIComponent(item.id)}/file`;
+      : resolveAssetUrl(item.filePath);
+    if (!url) return;
     const link = document.createElement('a');
     link.href = url;
     link.download = item.fileName;
@@ -94,9 +93,8 @@ export const PublicDownloadsPage = () => {
   };
 
   const handleCopyLink = async (item: DownloadItem) => {
-    const url = item.filePath?.startsWith('/admin-api/')
-      ? `${window.location.origin}${item.filePath}`
-      : `${SERVER_BASE}${item.filePath}`;
+    const resolved = resolveAssetUrl(item.filePath);
+    const url = resolved.startsWith('/') ? `${window.location.origin}${resolved}` : resolved;
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Link berhasil disalin!');

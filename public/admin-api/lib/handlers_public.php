@@ -15,6 +15,37 @@ function mw_handle_public(string $method, string $subPath): void
         mw_serve_stored_file($file);
     }
 
+    if ($method === 'GET' && $subPath === '/public/favicon') {
+        $stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ('favicon_url', 'logo_url')");
+        $map = [];
+        foreach ($stmt->fetchAll() as $row) {
+            if (!empty($row['setting_value'])) {
+                $map[(string)$row['setting_key']] = (string)$row['setting_value'];
+            }
+        }
+        $target = trim($map['favicon_url'] ?? ($map['logo_url'] ?? ''));
+        if ($target !== '' && preg_match('#^data:image/(png|jpeg|jpg|webp|x-icon|vnd\.microsoft\.icon);base64,([A-Za-z0-9+/=\s]+)$#i', $target, $m)) {
+            $bin = base64_decode(preg_replace('/\s+/', '', $m[2]) ?? '', true);
+            if ($bin !== false && $bin !== '') {
+                $type = strtolower($m[1]);
+                $mime = ($type === 'jpg' || $type === 'jpeg') ? 'image/jpeg'
+                    : ($type === 'png' ? 'image/png'
+                    : ($type === 'webp' ? 'image/webp' : 'image/x-icon'));
+                header_remove('Pragma');
+                header('Content-Type: ' . $mime);
+                header('Content-Length: ' . strlen($bin));
+                header('Cache-Control: public, max-age=86400');
+                echo $bin;
+                exit;
+            }
+        }
+        if ($target !== '' && str_starts_with($target, '/admin-api/public/media/')) {
+            mw_serve_stored_file(substr($target, strlen('/admin-api/public/media/')));
+        }
+        header('Location: /pwa-icon-192x192.png', true, 302);
+        exit;
+    }
+
     if ($method === 'GET' && preg_match('#^/public/downloads/([^/]+)/file$#', $subPath, $m)) {
         $id = $m[1];
         $stmt = $pdo->prepare('SELECT id, file_name, stored_name, is_published FROM site_downloads WHERE id = ?');

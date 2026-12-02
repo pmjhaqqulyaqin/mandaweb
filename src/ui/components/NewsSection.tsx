@@ -1,17 +1,5 @@
 import React from 'react';
-import { SERVER_BASE } from '@/lib/api';
-
-/** Convert upload URLs → server/uploads/thumb/file.webp?w=400 for lightweight thumbnails */
-const toThumbUrl = (url: string) => {
-  if (!url) return '';
-  // Match /uploads/filename.webp
-  const uploadsMatch = url.match(/\/uploads\/([^/?#]+)$/);
-  if (uploadsMatch) return `${SERVER_BASE}/uploads/thumb/${uploadsMatch[1]}?w=400`;
-  // Match /api/system/file/filename.webp (news editor images)  
-  const systemMatch = url.match(/\/api\/system\/file\/([^/?#]+)$/);
-  if (systemMatch) return `${SERVER_BASE}/uploads/thumb/${systemMatch[1]}?w=400`;
-  return url;
-};
+import { resolveAssetUrl } from '@/lib/api';
 // Struktur data berita
 export interface NewsItem {
   id: string;
@@ -108,7 +96,7 @@ export const NewsSection = ({ items, onReadMore }: NewsSectionProps) => {
                   {/* Thumbnail Gambar Utama Berita */}
                   {news.imageUrl && (
                     <div className="w-full aspect-video mb-3 rounded-lg overflow-hidden shrink-0 bg-gray-100 dark:bg-gray-800">
-                      <img src={toThumbUrl(news.imageUrl)} alt={news.title} loading="lazy" className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 ease-in-out" />
+                      <img src={resolveAssetUrl(news.imageUrl)} alt={news.title} loading="lazy" className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 ease-in-out" />
                     </div>
                   )}
                   {/* Intisari Berita */}

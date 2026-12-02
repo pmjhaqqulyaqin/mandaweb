@@ -1,24 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Instagram, Facebook, Twitter, MessageCircle, Share2 } from 'lucide-react';
-import { resolveAssetUrl, SERVER_BASE } from '@/lib/api';
+import { resolveAssetUrl } from '@/lib/api';
 
 const resolveUrl = (url: string) => resolveAssetUrl(url);
-
-/** Convert upload URLs → /uploads/thumb/file.webp?w=400 for lightweight thumbnails */
-const toThumb = (url: string, width = 400) => {
-  if (!url) return '';
-  // Match /uploads/filename.webp
-  const uploadsMatch = url.match(/\/uploads\/([^/?#]+)$/);
-  if (uploadsMatch) {
-    return `${SERVER_BASE}/uploads/thumb/${uploadsMatch[1]}?w=${width}`;
-  }
-  // Match /api/system/file/filename.webp (news editor images)
-  const systemMatch = url.match(/\/api\/system\/file\/([^/?#]+)$/);
-  if (systemMatch) {
-    return `${SERVER_BASE}/uploads/thumb/${systemMatch[1]}?w=${width}`;
-  }
-  return resolveUrl(url);
-};
 
 const galleryItems = [
   {
@@ -198,7 +182,7 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
                 onClick={() => openLightbox(index)}
               >
                 <img
-                  src={toThumb(item.imageUrl)}
+                  src={resolveUrl(item.imageUrl)}
                   alt={item.title}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                   loading="lazy"

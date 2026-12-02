@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSiteSettings } from './api/useSettings';
-import { SERVER_BASE } from '../lib/api';
+import { resolveAssetUrl } from '../lib/api';
 
 export const useFavicon = () => {
   const { get, isLoading } = useSiteSettings();
@@ -14,10 +14,7 @@ export const useFavicon = () => {
 
     if (!targetPath) return;
 
-    const finalUrl =
-      targetPath.startsWith('/') && !targetPath.startsWith('data:')
-        ? `${SERVER_BASE}${targetPath}`
-        : targetPath;
+    const finalUrl = resolveAssetUrl(targetPath);
 
     let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
     if (!link) {

@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin-api/
+Disallow: /login
+Disallow: /dashboard
+Disallow: /setup-admin
 
 Sitemap: https://mandualotim.sch.id/sitemap.xml

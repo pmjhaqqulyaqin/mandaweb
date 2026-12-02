@@ -15,9 +15,7 @@ import {
   X,
   Phone,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../../lib/api';
 
 // ============================================================
 // Service Card Data
@@ -318,9 +316,6 @@ export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: strin
   const servicesSection = useInView();
   const faqSection = useInView();
 
-  // Tracking state
-  const [trackInput, setTrackInput] = useState('');
-  const [trackResult, setTrackResult] = useState<any>(null);
   const [selectedService, setSelectedService] = useState<typeof SERVICE_CARDS[0] | null>(() => {
     if (!initialServiceSlug) return null;
     const normalized = SLUG_ALIASES[initialServiceSlug] || initialServiceSlug;
@@ -333,21 +328,6 @@ export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: strin
     const matched = SERVICE_CARDS.find((c) => c.slug === normalized) || null;
     if (matched) setSelectedService(matched);
   }, [initialServiceSlug]);
-
-  const handleTrackSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!trackInput.trim()) return;
-    try {
-      const res = await fetch(`${API_BASE_URL}/ptsp/track/${encodeURIComponent(trackInput.trim())}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message);
-      setTrackResult(json.data);
-      toast.success('Status ditemukan');
-    } catch (err: any) {
-      toast.error(err.message || 'Resi tidak ditemukan');
-      setTrackResult(null);
-    }
-  };
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -411,10 +391,10 @@ export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: strin
                 Layanan
               </button>
               <button
-                onClick={() => scrollTo('tracking-section')}
+                onClick={() => scrollTo('faq-section')}
                 className="px-7 py-3 bg-white/80 backdrop-blur-sm hover:bg-white text-gray-800 font-bold rounded-lg border border-gray-200 hover:border-blue-300 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:scale-95 text-sm uppercase tracking-wider"
               >
-                Cek Status Ajuan
+                Info & FAQ Layanan
               </button>
             </div>
           </div>
@@ -535,133 +515,27 @@ export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: strin
         </div>
       </section>
 
-      {/* ====== TRACKING SECTION ====== */}
+      {/* ====== TRACKING / INTEGRATION NOTICE SECTION ====== */}
       <section id="tracking-section" className="py-16 md:py-20 bg-gradient-to-b from-[#eef5fd] to-[#F8FBFF]">
         <div className="max-w-xl mx-auto px-4 text-center">
-          <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-2">Cek Status Permohonan</h2>
-          <p className="text-gray-500 text-xs mb-6 leading-relaxed max-w-lg mx-auto">
-            Cek Status Permohonan yang pernah diajukan dengan memasukkan Nomor Resi Layanan.
-            <br />
-            <span className="italic text-xs">
-              Note: Nomor Resi didapatkan setelah sukses membuat form.
+          <div className="bg-white rounded-2xl border border-blue-100 shadow-sm p-6 sm:p-8 space-y-3">
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold uppercase tracking-wider">
+              Pelacakan PTSP Dinonaktifkan Sementara
             </span>
-          </p>
-
-          <form
-            onSubmit={handleTrackSubmit}
-            className="flex flex-col sm:flex-row gap-0 shadow-lg shadow-blue-500/10 rounded-lg overflow-hidden max-w-xl mx-auto"
-          >
-            <input
-              required
-              type="text"
-              placeholder="Masukkan Nomor Resi (misal: MDT-X9B21)"
-              value={trackInput}
-              onChange={(e) => setTrackInput(e.target.value)}
-              className="flex-1 px-6 py-4 outline-none text-gray-700 border-none min-w-0 bg-white"
-            />
-            <button
-              type="submit"
-              className="bg-[#1A73E8] hover:bg-blue-600 active:bg-blue-700 text-white font-semibold px-10 py-4 transition-colors"
-            >
-              Cek
-            </button>
-          </form>
-
-          {/* Render Result Timeline */}
-          {trackResult && (
-            <div className="mt-10 bg-white p-8 rounded-2xl shadow-xl text-left border border-gray-100 transition-all">
-              <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100">
-                <div>
-                  <h3 className="font-bold text-gray-800 text-lg">Resi: {trackResult.ticketId}</h3>
-                  <p className="text-sm text-gray-500">
-                    {trackResult.type} • {trackResult.applicantName}
-                  </p>
-                </div>
-                <div
-                  className={`px-4 py-1.5 rounded-full text-sm font-bold capitalize ${
-                    trackResult.status === 'completed'
-                      ? 'bg-green-100 text-green-700'
-                      : trackResult.status === 'processing'
-                      ? 'bg-blue-100 text-blue-700'
-                      : trackResult.status === 'rejected'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-yellow-100 text-yellow-700'
-                  }`}
-                >
-                  {trackResult.status === 'completed'
-                    ? 'Selesai'
-                    : trackResult.status === 'processing'
-                    ? 'Diproses'
-                    : trackResult.status === 'rejected'
-                    ? 'Ditolak'
-                    : 'Antrean'}
-                </div>
-              </div>
-
-              <div className="relative border-l-2 border-gray-100 ml-3 space-y-8">
-                <div className="relative pl-6">
-                  <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_0_4px_white]" />
-                  <div className="font-semibold text-gray-800">Ajuan Diterima</div>
-                  <div className="text-sm text-gray-500 mt-1">
-                    Sistem Pelayanan Terpadu Madrasah telah mencatat berkas pengajuan Anda.
-                  </div>
-                  <div className="text-xs text-gray-400 mt-1">
-                    {new Date(trackResult.createdAt).toLocaleString('id-ID')}
-                  </div>
-                </div>
-
-                {(trackResult.status === 'processing' ||
-                  trackResult.status === 'completed' ||
-                  trackResult.status === 'rejected') && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_0_4px_white]" />
-                    <div className="font-semibold text-gray-800">Tinjauan Admin</div>
-                    <div className="text-sm text-gray-500 mt-1">
-                      Staff Tata Usaha sedang meninjau kelengkapan Anda.
-                    </div>
-                    <div className="text-xs text-gray-400 mt-1">
-                      {new Date(trackResult.updatedAt).toLocaleString('id-ID')}
-                    </div>
-                  </div>
-                )}
-
-                {trackResult.status === 'completed' && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[11px] top-1 w-5 h-5 rounded-full bg-green-500 shadow-[0_0_0_4px_white] flex items-center justify-center">
-                      <CheckCircle className="w-3 h-3 text-white" />
-                    </div>
-                    <div className="font-semibold text-gray-800">Permohonan Selesai</div>
-                    <div className="text-sm text-gray-500 mt-1">
-                      Proses telah rampung! Silakan cek catatan admin:
-                    </div>
-                    {trackResult.adminReply && (
-                      <div className="mt-3 p-4 bg-green-50 border border-green-100 rounded-lg text-sm text-green-800 whitespace-pre-wrap flex gap-3">
-                        <FileText className="w-5 h-5 flex-shrink-0 mt-0.5 opacity-50" />
-                        {trackResult.adminReply}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {trackResult.status === 'rejected' && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-red-500 shadow-[0_0_0_4px_white]" />
-                    <div className="font-semibold text-gray-800">
-                      Permohonan Ditolak / Divalidasi Ulang
-                    </div>
-                    <div className="text-sm text-gray-500 mt-1">
-                      Syarat Anda kurang lengkap atau ditolak:
-                    </div>
-                    {trackResult.adminReply && (
-                      <div className="mt-3 p-4 bg-red-50 border border-red-100 rounded-lg text-sm text-red-800 whitespace-pre-wrap">
-                        {trackResult.adminReply}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-800">Status Permohonan Layanan (PTSP)</h2>
+            <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+              Pelacakan nomor resi dan pengajuan PTSP daring sedang diputus sementara selama pemisahan sistem website publik sambil menunggu integrasi khusus layanan terpadu. Untuk permohonan atau konfirmasi berkas, silakan datang ke loket Tata Usaha atau hubungi kami melalui formulir Kontak website.
+            </p>
+            <div className="pt-2">
+              <Link
+                to="/#contact"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1A73E8] hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <Phone size={14} />
+                Hubungi Tata Usaha
+              </Link>
             </div>
-          )}
+          </div>
         </div>
       </section>
 
@@ -698,17 +572,13 @@ export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: strin
               <p className="font-semibold">Prosedur Pengajuan Layanan (PTSP):</p>
               <p>1. Siapkan dokumen pendukung (identitas pemohon / surat pengantar / berkas terkait).</p>
               <p>2. Ajukan permohonan melalui loket Tata Usaha MAN 2 Lombok Timur atau kirim pesan pada form kontak website.</p>
-              <p>3. Gunakan Nomor Resi untuk memantau progres pengajuan di bagian Cek Status Ajuan.</p>
             </div>
             <div className="flex flex-wrap gap-2 justify-end">
               <button
-                onClick={() => {
-                  setSelectedService(null);
-                  scrollTo('tracking-section');
-                }}
+                onClick={() => setSelectedService(null)}
                 className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50"
               >
-                Cek Status Resi
+                Tutup
               </button>
               <Link
                 to="/#contact"

@@ -101,6 +101,25 @@ export const AdminDashboardPage: React.FC = () => {
     [loadOverview]
   );
 
+  const handleLocalizeMedia = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await adminDashboardApi.localizeMedia();
+      const total = Object.values(res.localized || {}).reduce((acc, n) => acc + Number(n || 0), 0);
+      toast.success(
+        total > 0
+          ? `${total} data berhasil dilokalkan ke penyimpanan mandiri.`
+          : 'Seluruh aset media yang tersimpan sudah lokal.'
+      );
+      setSyncVersion((v) => v + 1);
+      await loadOverview();
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal melokalkan aset media.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [loadOverview]);
+
   useEffect(() => {
     loadOverview().then((data) => {
       const c = data?.counts;
@@ -138,6 +157,7 @@ export const AdminDashboardPage: React.FC = () => {
             data={overviewData}
             syncing={syncing}
             onSyncLegacy={(overwrite) => handleSyncLegacy(overwrite, false)}
+            onLocalizeMedia={handleLocalizeMedia}
             onNavigateTab={(tab) => setActiveTab(tab as TabId)}
           />
         );

@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   GraduationCap, Trophy, ClipboardList, ChevronDown,
-  ArrowRight, Users, Calendar, Target, CheckCircle, Clock, Search, X,
+  ArrowRight, Users, Calendar, Target, CheckCircle, Clock, X,
 } from 'lucide-react';
 import { HeaderWithSettings } from '../../components/HeaderWithSettings';
 import { FooterWithSettings } from '../../components/FooterWithSettings';
 import { SEO } from '../../components/SEO';
-import { apiClient, fetchPublicHybrid, SERVER_BASE } from '../../lib/api';
-import { toast } from 'sonner';
+import { fetchPublicHybrid, resolveAssetUrl } from '../../lib/api';
 
 // ============================================================
 // Intersection Observer Hook
@@ -209,7 +208,7 @@ const JalurCard = ({
           </div>
         )}
 
-        {/* CTA — redirects to APP */}
+        {/* CTA — opens registration guide modal */}
         <button
           onClick={handleDaftar}
           disabled={!isOpen}
@@ -276,12 +275,8 @@ export const PPDBInfoPage = () => {
 
   const [config, setConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [trackNisn, setTrackNisn] = useState('');
-  const [trackNoPendaftaran, setTrackNoPendaftaran] = useState('');
-  const [trackResult, setTrackResult] = useState<any>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedJalur, setSelectedJalur] = useState<any>(null);
-  const [showDaftarUlangInfo, setShowDaftarUlangInfo] = useState(false);
 
   useEffect(() => {
     const fetchConfig = async () => {
@@ -296,21 +291,6 @@ export const PPDBInfoPage = () => {
     };
     fetchConfig();
   }, []);
-
-  const handleTrackSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!trackNisn.trim() || !trackNoPendaftaran.trim()) return;
-    try {
-      const data = await apiClient<any>(
-        `/ppdb/status/${encodeURIComponent(trackNisn.trim())}/${encodeURIComponent(trackNoPendaftaran.trim())}`
-      );
-      setTrackResult(data);
-      toast.success('Data pendaftaran ditemukan');
-    } catch (err: any) {
-      toast.error(err.message || 'Data tidak ditemukan');
-      setTrackResult(null);
-    }
-  };
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -392,7 +372,7 @@ export const PPDBInfoPage = () => {
                 onClick={() => scrollTo('tracking-section')}
                 className="px-7 py-3 bg-white/80 backdrop-blur-sm hover:bg-white text-gray-800 font-bold rounded-lg border border-gray-200 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:scale-95 text-sm uppercase tracking-wider"
               >
-                {isAnnouncementPhase ? 'Cek Status Kelulusan' : 'Cek Status Pendaftaran'}
+                Info Status PPDB
               </button>
             </div>
           </div>
@@ -526,7 +506,7 @@ export const PPDBInfoPage = () => {
                     onClick={() => setLightboxOpen(true)}
                   >
                     <img
-                      src={config.brosurUrl.startsWith('/') ? `${SERVER_BASE}${config.brosurUrl}` : config.brosurUrl}
+                      src={resolveAssetUrl(config.brosurUrl)}
                       alt="Brosur PMB 2026"
                       className="w-full h-auto object-contain transition-transform duration-500 group-hover:scale-105"
                     />
@@ -670,7 +650,7 @@ export const PPDBInfoPage = () => {
             <X size={20} />
           </button>
           <img
-            src={config.brosurUrl.startsWith('/') ? `${SERVER_BASE}${config.brosurUrl}` : config.brosurUrl}
+            src={resolveAssetUrl(config.brosurUrl)}
             alt="Brosur PMB 2026"
             className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -678,117 +658,29 @@ export const PPDBInfoPage = () => {
         </div>
       )}
 
-      {/* ====== TRACKING SECTION ====== */}
+      {/* ====== TRACKING / INTEGRATION NOTICE SECTION ====== */}
       <section id="tracking-section" className="py-16 md:py-20 bg-gradient-to-b from-[#ecfdf5] to-[#F8FBF8]">
         <div className="max-w-xl mx-auto px-4 text-center">
-          <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-2">
-            {isAnnouncementPhase ? 'Cek Status Kelulusan' : 'Cek Status Pendaftaran'}
-          </h2>
-          <p className="text-gray-500 text-xs mb-6 leading-relaxed max-w-lg mx-auto">
-            {isAnnouncementPhase
-              ? 'Cek status Kelulusan Anda dengan memasukkan NISN dan Nomor Pendaftaran.'
-              : 'Cek status pendaftaran Anda dengan memasukkan NISN dan Nomor Pendaftaran.'
-            }
-            <br />
-            <span className="italic text-xs">
-              Nomor Pendaftaran didapatkan setelah berhasil mendaftar.
+          <div className="bg-white rounded-2xl border border-emerald-100 shadow-sm p-6 sm:p-8 space-y-3">
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold uppercase tracking-wider">
+              Pelacakan Dinonaktifkan Sementara
             </span>
-          </p>
-
-          <form onSubmit={handleTrackSubmit} className="space-y-3 max-w-md mx-auto">
-            <input
-              required
-              type="text"
-              placeholder="NISN (contoh: 0098765432)"
-              value={trackNisn}
-              onChange={(e) => setTrackNisn(e.target.value)}
-              className="w-full px-5 py-3.5 rounded-lg border border-gray-200 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 text-sm transition-all bg-white"
-            />
-            <input
-              required
-              type="text"
-              placeholder="Nomor Pendaftaran (contoh: PMB2026/00001)"
-              value={trackNoPendaftaran}
-              onChange={(e) => setTrackNoPendaftaran(e.target.value)}
-              className="w-full px-5 py-3.5 rounded-lg border border-gray-200 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 text-sm transition-all bg-white"
-            />
-            <button
-              type="submit"
-              className="w-full px-7 py-3.5 bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-700 hover:to-blue-700 text-white font-bold rounded-lg shadow-lg shadow-emerald-500/20 transition-all active:scale-95 text-sm"
-            >
-              <Search size={16} className="inline mr-2" />
-              Cek Status
-            </button>
-          </form>
-
-          {/* Result */}
-          {trackResult && (
-            <div className="mt-8 bg-white p-6 rounded-2xl shadow-xl text-left border border-gray-100">
-              <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-100">
-                <div>
-                  <h3 className="font-bold text-gray-800">{trackResult.dataDiri?.namaLengkap || trackResult.nisn}</h3>
-                  <p className="text-xs text-gray-500">No: {trackResult.noPendaftaran} • Jalur: {trackResult.jalur?.namaJalur}</p>
-                </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-bold capitalize ${
-                  trackResult.status === 'diterima' ? 'bg-emerald-100 text-emerald-700' :
-                  trackResult.status === 'terverifikasi' ? 'bg-blue-100 text-blue-700' :
-                  trackResult.status === 'ditolak' ? 'bg-red-100 text-red-700' :
-                  trackResult.status === 'cadangan' ? 'bg-amber-100 text-amber-700' :
-                  trackResult.status === 'menunggu_pengumuman' ? 'bg-purple-100 text-purple-700' :
-                  'bg-yellow-100 text-yellow-700'
-                }`}>
-                  {trackResult.status.replace('_', ' ')}
-                </span>
-              </div>
-
-              {/* Status Timeline */}
-              <div className="relative border-l-2 border-gray-100 ml-3 space-y-6">
-                <div className="relative pl-6">
-                  <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-emerald-500 shadow-[0_0_0_4px_white]" />
-                  <div className="font-semibold text-gray-800 text-sm">Formulir Terkirim</div>
-                  <div className="text-xs text-gray-400 mt-0.5">{new Date(trackResult.tglDaftar).toLocaleString('id-ID')}</div>
-                </div>
-                {(trackResult.status === 'terverifikasi' || trackResult.status === 'diterima' || trackResult.status === 'menunggu_pengumuman') && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_0_4px_white]" />
-                    <div className="font-semibold text-gray-800 text-sm">Data Terverifikasi</div>
-                    <div className="text-xs text-gray-500 mt-0.5">Data Anda telah diverifikasi oleh admin.</div>
-                  </div>
-                )}
-                {trackResult.status === 'menunggu_pengumuman' && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-purple-500 shadow-[0_0_0_4px_white]" />
-                    <div className="font-semibold text-purple-700 text-sm">Menunggu Pengumuman</div>
-                    <div className="text-xs text-gray-500 mt-0.5">Status kelulusan sedang diproses. Silakan kembali pada tanggal pengumuman.</div>
-                  </div>
-                )}
-                {trackResult.status === 'diterima' && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[11px] top-1 w-5 h-5 rounded-full bg-emerald-500 shadow-[0_0_0_4px_white] flex items-center justify-center">
-                      <CheckCircle className="w-3 h-3 text-white" />
-                    </div>
-                    <div className="font-semibold text-emerald-700 text-sm">🎉 Selamat! Anda Diterima</div>
-                    <div className="text-xs text-gray-500 mt-0.5 mb-3">Silakan lakukan registrasi ulang sesuai jadwal.</div>
-                    <button
-                      onClick={() => setShowDaftarUlangInfo(true)}
-                      className="inline-flex flex-1 items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-all shadow-sm shadow-emerald-500/20 text-xs w-full sm:w-auto"
-                    >
-                      Lihat Panduan Daftar Ulang <ArrowRight size={14} />
-                    </button>
-                  </div>
-                )}
-                {trackResult.status === 'ditolak' && (
-                  <div className="relative pl-6">
-                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-red-500 shadow-[0_0_0_4px_white]" />
-                    <div className="font-semibold text-gray-800 text-sm">Tidak Lolos Seleksi</div>
-                    {trackResult.catatanAdmin && (
-                      <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-lg text-xs text-red-700">{trackResult.catatanAdmin}</div>
-                    )}
-                  </div>
-                )}
-              </div>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-800">
+              {isAnnouncementPhase ? 'Status Kelulusan PMB' : 'Status Pendaftaran PMB'}
+            </h2>
+            <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+              Pengecekan status pendaftar daring saat ini sedang diputus sementara selama pemisahan sistem website publik dan persiapan integrasi khusus PPDB. Untuk informasi berkas, jadwal verifikasi, atau hasil seleksi, silakan hubungi Panitia PMB atau Sekretariat Tata Usaha MAN 2 Lombok Timur.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => scrollTo('info-section')}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+              >
+                Lihat Kontak Panitia & Jadwal
+              </button>
             </div>
-          )}
+          </div>
         </div>
       </section>
 
@@ -844,42 +736,6 @@ export const PPDBInfoPage = () => {
                 className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
               >
                 Mengerti
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Panduan Daftar Ulang */}
-      {showDaftarUlangInfo && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-          onClick={() => setShowDaftarUlangInfo(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-gray-100"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowDaftarUlangInfo(false)}
-              aria-label="Tutup panduan daftar ulang"
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500"
-            >
-              <X size={16} />
-            </button>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Panduan Daftar Ulang</h3>
-            <p className="text-xs text-gray-600 leading-relaxed mb-4">
-              Selamat atas kelulusan Anda{trackResult?.noPendaftaran ? ` (No. ${trackResult.noPendaftaran})` : ''}.
-              Silakan bawa bukti kelulusan dan berkas asli (SKL/Ijazah, KK, Akta Kelahiran, Pas Foto) ke Sekretariat PMB MAN 2 Lombok Timur sesuai jadwal batas daftar ulang, atau hubungi Panitia PMB melalui kontak yang tersedia.
-            </p>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowDaftarUlangInfo(false)}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-              >
-                Tutup
               </button>
             </div>
           </div>

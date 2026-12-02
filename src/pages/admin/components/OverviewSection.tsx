@@ -19,6 +19,7 @@ interface OverviewProps {
   data: any;
   syncing?: boolean;
   onSyncLegacy?: (overwrite: boolean) => void;
+  onLocalizeMedia?: () => void;
   onNavigateTab: (tab: string) => void;
 }
 
@@ -26,6 +27,7 @@ export const OverviewSection: React.FC<OverviewProps> = ({
   data,
   syncing = false,
   onSyncLegacy,
+  onLocalizeMedia,
   onNavigateTab,
 }) => {
   const counts = data?.counts || {};
@@ -82,6 +84,16 @@ export const OverviewSection: React.FC<OverviewProps> = ({
             >
               Sinkronkan Penuh
             </button>
+            {onLocalizeMedia && (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={onLocalizeMedia}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-950/40 hover:bg-emerald-950/60 text-white border border-white/20 text-xs font-semibold disabled:opacity-60"
+              >
+                Lokal-kan Aset Media
+              </button>
+            )}
           </div>
         )}
       </div>

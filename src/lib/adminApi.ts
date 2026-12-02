@@ -326,11 +326,25 @@ export const adminDashboardApi = {
       }
     }
 
+    try {
+      await adminFetch<{ message: string; localized: Record<string, number> }>('/dashboard/localize-media', {
+        method: 'POST',
+        data: {},
+      });
+    } catch {
+      // Non-fatal if remote legacy media URLs are already offline
+    }
+
     return {
       message: baseRes.message || 'Data website publik berhasil disinkronkan.',
       imported: totals,
     };
   },
+  localizeMedia: () =>
+    adminFetch<{ message: string; localized: Record<string, number> }>('/dashboard/localize-media', {
+      method: 'POST',
+      data: {},
+    }),
   // Admins & Audit Logs
   listAdmins: () => adminFetch<AdminUser[]>('/dashboard/admins'),
   createAdmin: (data: { username: string; email: string; fullName: string; role: 'admin' | 'superadmin'; password: string }) =>

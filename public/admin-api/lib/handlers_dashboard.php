@@ -428,10 +428,15 @@ function mw_handle_dashboard(string $method, string $subPath): void
             }
             $pdo->prepare('DELETE FROM site_downloads WHERE id = ?')->execute([$id]);
             $stored = (string)($row['stored_name'] ?? '');
-            if (preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $stored)) {
-                $filePath = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $stored;
-                if (is_file($filePath)) {
-                    @unlink($filePath);
+            if (preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|gif|pdf|docx|xlsx|pptx|zip|apk)$/', $stored)) {
+                $refStmt = $pdo->prepare('SELECT COUNT(*) FROM site_downloads WHERE stored_name = ?');
+                $refStmt->execute([$stored]);
+                $refCount = (int)$refStmt->fetchColumn();
+                if ($refCount === 0) {
+                    $filePath = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $stored;
+                    if (is_file($filePath)) {
+                        @unlink($filePath);
+                    }
                 }
             }
             mw_audit_log($admin['id'], $admin['username'], 'DOWNLOAD_DELETED', 'download', $id);
@@ -508,6 +513,10 @@ function mw_handle_dashboard(string $method, string $subPath): void
     // ── IMPORT / SYNC LEGACY PUBLIC WEBSITE DATA ──
     if ($method === 'POST' && $subPath === '/dashboard/import-legacy') {
         mw_handle_import_legacy($pdo, $admin);
+    }
+
+    if ($method === 'POST' && $subPath === '/dashboard/localize-media') {
+        mw_handle_localize_media($pdo, $admin);
     }
 
     // ── ADMIN USERS MANAGEMENT ──

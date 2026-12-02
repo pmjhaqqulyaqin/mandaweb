@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useSiteSettings } from '../hooks/api/useSettings';
-import { SERVER_BASE } from '../lib/api';
+import { resolveAssetUrl } from '../lib/api';
 
 interface SEOProps {
   title?: string;
@@ -30,7 +30,7 @@ export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = f
     ? `https://mandualotim.sch.id${window.location.pathname === '/' ? '' : window.location.pathname}`
     : 'https://mandualotim.sch.id');
   const logoUrlRaw = get('logo_url');
-  const resolvedLogo = logoUrlRaw ? (logoUrlRaw.startsWith('/') ? `${SERVER_BASE}${logoUrlRaw}` : logoUrlRaw) : '';
+  const resolvedLogo = logoUrlRaw ? resolveAssetUrl(logoUrlRaw) : '';
   const finalImage = imageUrl || resolvedLogo || '/hero-bg.png';
   const address = get('address') || 'Wanasaba, Beririjarak';
 

@@ -155,28 +155,41 @@ function mw_sanitize_html(string $html): string
         'youtube.com', 'www.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com',
         'vimeo.com', 'player.vimeo.com', 'maps.google.com',
     ];
+    $dangerousTags = [
+        'script', 'style', 'object', 'embed', 'applet', 'svg', 'math',
+        'form', 'input', 'textarea', 'button', 'select', 'option', 'meta', 'link', 'base',
+    ];
 
     $doc = new DOMDocument();
     $prevUseErrors = libxml_use_internal_errors(true);
-    $doc->loadHTML('<?xml encoding="utf-8" ?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+    $doc->loadHTML('<?xml encoding="utf-8" ?><div id="mw-sanitize-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
     libxml_clear_errors();
     libxml_use_internal_errors($prevUseErrors);
 
+    $root = $doc->getElementById('mw-sanitize-root') ?: $doc->getElementsByTagName('div')->item(0);
+    if (!$root) {
+        return '';
+    }
+
     $xpath = new DOMXPath($doc);
     $nodes = $xpath->query('//*');
-    $toRemove = [];
 
     if ($nodes !== false) {
-        foreach ($nodes as $node) {
-            if (!($node instanceof DOMElement)) {
+        // Iterate bottom-up so unwrapping custom wrapper elements (e.g. <message-content>) preserves all inner HTML safely
+        for ($idx = $nodes->length - 1; $idx >= 0; $idx--) {
+            $node = $nodes->item($idx);
+            if (!($node instanceof DOMElement) || $node === $root) {
                 continue;
             }
             $tag = strtolower($node->tagName);
             if ($tag === 'html' || $tag === 'body') {
                 continue;
             }
-            if (!in_array($tag, $allowedTags, true)) {
-                $toRemove[] = $node;
+
+            if (in_array($tag, $dangerousTags, true)) {
+                if ($node->parentNode) {
+                    $node->parentNode->removeChild($node);
+                }
                 continue;
             }
 
@@ -188,9 +201,21 @@ function mw_sanitize_html(string $html): string
                 $path = (string)($parsed['path'] ?? '');
                 $okHost = in_array($host, $allowedIframeHosts, true) || ($host === 'www.google.com' && str_starts_with($path, '/maps'));
                 if ($scheme !== 'https' || !$okHost) {
-                    $toRemove[] = $node;
+                    if ($node->parentNode) {
+                        $node->parentNode->removeChild($node);
+                    }
                     continue;
                 }
+            }
+
+            if (!in_array($tag, $allowedTags, true)) {
+                if ($node->parentNode) {
+                    while ($node->firstChild) {
+                        $node->parentNode->insertBefore($node->firstChild, $node);
+                    }
+                    $node->parentNode->removeChild($node);
+                }
+                continue;
             }
 
             // Strip unsafe attributes and event handlers
@@ -218,16 +243,6 @@ function mw_sanitize_html(string $html): string
         }
     }
 
-    foreach ($toRemove as $badNode) {
-        if ($badNode->parentNode) {
-            $badNode->parentNode->removeChild($badNode);
-        }
-    }
-
-    $root = $doc->getElementsByTagName('div')->item(0);
-    if (!$root) {
-        return '';
-    }
     $out = '';
     foreach ($root->childNodes as $child) {
         $out .= $doc->saveHTML($child);

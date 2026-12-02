@@ -242,6 +242,13 @@ const NewsCard = ({ article, index, isVisible }: { article: any; index: number; 
             <img
               src={imgUrl}
               alt={article.title}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = '1';
+                  img.src = '/hero-building.webp';
+                }
+              }}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
             />
           ) : (

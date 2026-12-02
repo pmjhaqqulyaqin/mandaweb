@@ -6,7 +6,7 @@ export interface FloatingActionButtonProps {
   developerUrl?: string;
 }
 
-export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButtonProps) {
+export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: FloatingActionButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
@@ -102,11 +102,11 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
   }, [theme, setTheme]);
 
   const openDeveloper = useCallback(() => {
-    if (developerUrl && developerUrl !== '#') {
-      window.open(developerUrl, '_blank', 'noopener,noreferrer');
+    const target = developerUrl && developerUrl !== '#' ? developerUrl : '/page/tim-pengembang';
+    if (/^https?:\/\//i.test(target)) {
+      window.open(target, '_blank', 'noopener,noreferrer');
     } else {
-      const footer = document.querySelector('footer');
-      if (footer) footer.scrollIntoView({ behavior: 'smooth' });
+      window.location.href = target;
     }
     setIsOpen(false);
   }, [developerUrl]);

@@ -1,0 +1,249 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('MANDAWEB_APP')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function mw_default_profile_pages(): array
+{
+    $sambutanHtml = <<<'HTML'
+<p><em>Assalamu'alaikum Warahmatullahi Wabarakatuh.</em></p>
+<p>Puji dan syukur senantiasa kita panjatkan ke hadirat Allah SWT atas segala limpahan rahmat, taufik, dan hidayah-Nya. Shalawat serta salam semoga selalu tercurah kepada junjungan kita Nabi Besar Muhammad SAW beserta keluarga, sahabat, dan seluruh pengikut beliau hingga akhir zaman.</p>
+<p>Selamat datang di website resmi <strong>MAN 2 Lombok Timur</strong> (<code>mandualotim.sch.id</code>). Kehadiran portal publik madrasah ini merupakan wujud komitmen kami dalam menghadirkan layanan informasi pendidikan yang terbuka, akurat, cepat, dan mudah diakses oleh peserta didik, orang tua/wali, alumni, instansi mitra, serta masyarakat luas.</p>
+<blockquote>
+<p>"Prestasi akademik dan nonakademik adalah ikhtiar bersama, namun akhlakul karimah, kejujuran, serta kesiapan menghadapi era digital adalah fondasi utama lulusan madrasah yang berdaya saing."</p>
+</blockquote>
+<p>Berlokasi strategis di Kecamatan Wanasaba, Kabupaten Lombok Timur, MAN 2 Lombok Timur terus berupaya mengembangkan mutu pembelajaran berbasis sains, keagamaan, keterampilan, serta transformasi digital madrasah. Melalui sinergi antara pendidik, tenaga kependidikan, komite madrasah, dan seluruh pemangku kepentingan, kami berkomitmen melahirkan generasi muda yang unggul dalam ilmu pengetahuan sekaligus kokoh dalam keimanan dan ketakwaan.</p>
+<p>Kami menyadari bahwa kritik, saran, dan masukan konstruktif sangat berarti bagi kemajuan madrasah ini. Mari bersama-sama mewujudkan lingkungan belajar yang inspiratif, aman, dan berprestasi bagi putra-putri bangsa.</p>
+<p><em>Wassalamu'alaikum Warahmatullahi Wabarakatuh.</em></p>
+<div class="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+<strong>Catatan Redaksi:</strong> Teks sambutan ini adalah templat resmi awal dan dapat disesuaikan dengan nama serta naskah lengkap Kepala Madrasah melalui menu <strong>Dashboard &rarr; Halaman Dinamis</strong>.
+</div>
+HTML;
+
+    $visiMisiHtml = <<<'HTML'
+<h2>Visi Madrasah</h2>
+<blockquote>
+<p><strong>"Terwujudnya Insan Madrasah yang Beriman, Bertakwa, Berakhlak Mulia, Unggul dalam Prestasi Akademik dan Nonakademik, serta Adaptif terhadap Perkembangan Ilmu Pengetahuan dan Teknologi."</strong></p>
+</blockquote>
+
+<h2>Misi Madrasah</h2>
+<ol>
+<li><strong>Penguatan Karakter &amp; Nilai Islami:</strong> Menanamkan nilai-nilai keimanan, ketakwaan, moderasi beragama, serta pembiasaan akhlakul karimah dalam kehidupan sehari-hari di lingkungan madrasah.</li>
+<li><strong>Peningkatan Mutu Pembelajaran:</strong> Menyelenggarakan proses pembelajaran aktif, kreatif, inovatif, dan berbasis literasi serta numerasi guna mencapai standar kompetensi lulusan berpredikat <strong>Akreditasi A</strong>.</li>
+<li><strong>Pengembangan Prestasi &amp; Bakat Siswa:</strong> Membina potensi akademik (olimpiade sains, riset, bahasa) dan nonakademik (olahraga, seni, kepemimpinan OSIM, serta ekstrakurikuler) secara berkesinambungan.</li>
+<li><strong>Transformasi Digital Madrasah:</strong> Memanfaatkan teknologi informasi secara sehat dan produktif untuk transparansi informasi publik, literasi digital, serta peningkatan kualitas tata kelola madrasah.</li>
+<li><strong>Kemitraan &amp; Pelayanan Prima:</strong> Membangun sinergi harmonis dengan orang tua, alumni, masyarakat, perguruan tinggi, dan instansi terkait melalui pelayanan yang ramah, tertib, dan akuntabel.</li>
+</ol>
+
+<h2>Tujuan Strategis</h2>
+<ul>
+<li>Mewujudkan iklim belajar yang kondusif, inklusif, aman, dan berbudaya lingkungan.</li>
+<li>Mengantarkan lulusan MAN 2 Lombok Timur agar kompetitif melanjutkan pendidikan ke perguruan tinggi negeri/swasta terbaik maupun berkontribusi di tengah masyarakat.</li>
+<li>Menjaga capaian budaya disiplin dan tanggung jawab seluruh warga madrasah.</li>
+</ul>
+
+<div class="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+<strong>Catatan Redaksi:</strong> Sesuaikan butir Visi, Misi, dan Tujuan agar selaras persis dengan dokumen Kurikulum Operasional Madrasah / SK resmi melalui <strong>Dashboard &rarr; Halaman Dinamis</strong>.
+</div>
+HTML;
+
+    $sejarahHtml = <<<'HTML'
+<h2>Sejarah Singkat MAN 2 Lombok Timur</h2>
+<p><strong>Madrasah Aliyah Negeri (MAN) 2 Lombok Timur</strong> merupakan satuan pendidikan menengah keagamaan negeri di bawah naungan Kementerian Agama Republik Indonesia Kabupaten Lombok Timur, Provinsi Nusa Tenggara Barat. Berdiri secara resmi sejak tahun <strong>2003</strong>, madrasah ini hadir untuk menjawab kebutuhan masyarakat Kecamatan Wanasaba dan wilayah sekitarnya akan pendidikan setingkat SLTA yang memadukan penguasaan ilmu pengetahuan umum dan pendalaman nilai-nilai keislaman.</p>
+<p>Seiring perjalanan waktu, MAN 2 Lombok Timur terus bertumbuh baik dari sisi sarana prasarana, jumlah rombongan belajar, kualitas tenaga pendidik, maupun capaian prestasi peserta didik di tingkat kabupaten, provinsi, hingga nasional—termasuk pencapaian peringkat <strong>Akreditasi A</strong> sebagai bukti mutu penyelenggaraan pendidikan.</p>
+<p>Berlokasi di <strong>Jl. Desa Beririjarak, Kecamatan Wanasaba, Kabupaten Lombok Timur (Kode Pos 83651)</strong>, MAN 2 Lombok Timur senantiasa beradaptasi dengan tuntutan zaman melalui penguatan literasi, pembinaan olimpiade sains dan bahasa, kegiatan keagamaan rutin, serta pemanfaatan teknologi informasi bagi warga madrasah dan masyarakat umum.</p>
+
+<h2>Identitas Pokok Madrasah</h2>
+<table>
+<thead>
+<tr>
+<th>Atribut</th>
+<th>Keterangan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nama Resmi</strong></td>
+<td>Madrasah Aliyah Negeri (MAN) 2 Lombok Timur</td>
+</tr>
+<tr>
+<td><strong>NPSN / NSM</strong></td>
+<td>50222603 / 13031137982364</td>
+</tr>
+<tr>
+<td><strong>Tahun Berdiri</strong></td>
+<td>2003</td>
+</tr>
+<tr>
+<td><strong>Akreditasi</strong></td>
+<td>A</td>
+</tr>
+<tr>
+<td><strong>Alamat</strong></td>
+<td>Jl. Desa Beririjarak, Kec. Wanasaba, Kab. Lombok Timur, NTB 83651</td>
+</tr>
+</tbody>
+</table>
+
+<div class="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+<strong>Catatan Redaksi:</strong> Anda dapat menambahkan kronologi pendirian, nama para kepala madrasah terdahulu, serta SK penetapan historis melalui menu <strong>Dashboard &rarr; Halaman Dinamis</strong>.
+</div>
+HTML;
+
+    $pengembangHtml = <<<'HTML'
+<h2>Tim Pengembang &amp; Pengelola Website Resmi</h2>
+<p>Website resmi publik <strong>MAN 2 Lombok Timur</strong> (<code>https://mandualotim.sch.id</code>) dikembangkan dan dikelola oleh <strong>Tim Humas &amp; IT MAN 2 Lombok Timur</strong> (<em>Humas Mandualotim</em>) sebagai kanal informasi resmi madrasah yang mandiri, cepat, responsif, dan aman.</p>
+
+<h3>Peran &amp; Tanggung Jawab</h3>
+<ul>
+<li><strong>Tim Kehumasan &amp; Publikasi (Humas Mandualotim):</strong> Menyusun berita kegiatan, dokumentasi prestasi siswa, publikasi agenda resmi madrasah, informasi PMB/PPDB, serta pengelolaan dokumen unduhan publik.</li>
+<li><strong>Tim Pengembang &amp; Keamanan Sistem IT:</strong> Memelihara arsitektur portal publik mandiri yang terisolasi dari sistem administrasi internal, melakukan pembaruan keamanan berkala, serta menjaga ketersediaan layanan informasi madrasah.</li>
+<li><strong>Kontributor Dewan Guru &amp; OSIM:</strong> Menyalurkan liputan kegiatan akademik, ekstrakurikuler, karya siswa, dan pengumuman pembelajaran.</li>
+</ul>
+
+<h3>Standar Arsitektur &amp; Keamanan Portal</h3>
+<p>Portal publik ini berjalan secara independen dengan manajemen konten (CMS) mandiri untuk Berita, Galeri Kegiatan, Halaman Profil, Pusat Unduhan, dan Informasi PMB, sehingga akses pengunjung publik tetap ringan, stabil, dan terjaga keamanannya.</p>
+
+<h3>Kontak Pengelola &amp; Masukan</h3>
+<p>Apabila menemukan kendala teknis tampilan, kesalahan penulisan informasi, atau memiliki masukan pengembangan konten website madrasah, silakan kirim pesan melalui halaman <a href="/#contact">Kontak Website</a> atau hubungi nomor layanan informasi madrasah di <strong>081805241858</strong>.</p>
+
+<div class="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+<strong>Catatan Redaksi:</strong> Silakan tambahkan susunan nama tim redaksi/IT lengkap melalui menu <strong>Dashboard &rarr; Halaman Dinamis</strong>.
+</div>
+HTML;
+
+    return [
+        [
+            'id' => '91a0f3b1-1111-4000-8000-000000000001',
+            'slug' => 'sambutan-kepala-madrasah',
+            'title' => 'Sambutan Kepala Madrasah',
+            'meta_description' => 'Sambutan resmi Kepala MAN 2 Lombok Timur mengenai komitmen mutu pendidikan, akhlak mulia, dan keterbukaan informasi madrasah.',
+            'cover_image' => '/hero-building.webp',
+            'content' => $sambutanHtml,
+        ],
+        [
+            'id' => '91a0f3b1-1111-4000-8000-000000000002',
+            'slug' => 'visi-misi',
+            'title' => 'Visi & Misi Madrasah',
+            'meta_description' => 'Visi, Misi, dan Tujuan Strategis MAN 2 Lombok Timur dalam mewujudkan generasi beriman, berakhlak mulia, dan berprestasi.',
+            'cover_image' => '/hero-building.webp',
+            'content' => $visiMisiHtml,
+        ],
+        [
+            'id' => '91a0f3b1-1111-4000-8000-000000000003',
+            'slug' => 'sejarah',
+            'title' => 'Sejarah MAN 2 Lombok Timur',
+            'meta_description' => 'Sejarah singkat pendirian dan perkembangan MAN 2 Lombok Timur sejak tahun 2003 di Kecamatan Wanasaba, Lombok Timur.',
+            'cover_image' => '/hero-building.webp',
+            'content' => $sejarahHtml,
+        ],
+        [
+            'id' => '91a0f3b1-1111-4000-8000-000000000004',
+            'slug' => 'tim-pengembang',
+            'title' => 'Tim Pengembang Website',
+            'meta_description' => 'Profil Tim Humas dan IT pengembang portal informasi publik resmi MAN 2 Lombok Timur.',
+            'cover_image' => '/hero-building.webp',
+            'content' => $pengembangHtml,
+        ],
+    ];
+}
+
+function mw_map_profile_menu_url(string $id, string $label, string $currentUrl): string
+{
+    if (trim($currentUrl) !== '#' && trim($currentUrl) !== '') {
+        return $currentUrl;
+    }
+
+    $lower = strtolower(trim($label));
+    if ($id === '071d5cff-e233-49bf-9b84-3418443f77ce' || str_contains($lower, 'sambutan')) {
+        return '/page/sambutan-kepala-madrasah';
+    }
+    if ($id === '153e7d11-c638-41e2-8796-2c88def59243' || str_contains($lower, 'visi')) {
+        return '/page/visi-misi';
+    }
+    if ($id === 'c0725f92-f161-4fe0-890e-947b50dfc7ed' || $lower === 'sejarah' || str_contains($lower, 'sejarah')) {
+        return '/page/sejarah';
+    }
+    if ($id === '2ee13e49-6a35-422f-8bc0-b6d29d4d8f05' || str_contains($lower, 'pengembang')) {
+        return '/page/tim-pengembang';
+    }
+
+    return $currentUrl;
+}
+
+function mw_seed_default_profile_pages(PDO $pdo, string $now): void
+{
+    $stmtPage = $pdo->prepare(
+        "INSERT OR IGNORE INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'Published', ?, ?)"
+    );
+    foreach (mw_default_profile_pages() as $page) {
+        $stmtPage->execute([
+            $page['id'],
+            $page['slug'],
+            $page['title'],
+            $page['meta_description'],
+            $page['cover_image'],
+            $page['content'],
+            $now,
+            $now,
+        ]);
+    }
+}
+
+function mw_run_one_time_migrations(PDO $pdo): void
+{
+    $migrationId = '2026_12_02_profile_pages_and_cleanup_v1';
+    $check = $pdo->prepare('SELECT 1 FROM site_migrations WHERE id = ? LIMIT 1');
+    $check->execute([$migrationId]);
+    if ($check->fetchColumn()) {
+        return;
+    }
+
+    $now = mw_now_iso();
+    $pdo->beginTransaction();
+    try {
+        // 1. Seed 4 official Profile pages if not yet created
+        mw_seed_default_profile_pages($pdo, $now);
+
+        // 2. Link the 4 '#' Profil submenus to their new /page/:slug routes
+        $menuTargets = [
+            ['id' => '071d5cff-e233-49bf-9b84-3418443f77ce', 'pattern' => '%sambutan%', 'url' => '/page/sambutan-kepala-madrasah'],
+            ['id' => '153e7d11-c638-41e2-8796-2c88def59243', 'pattern' => '%visi%', 'url' => '/page/visi-misi'],
+            ['id' => 'c0725f92-f161-4fe0-890e-947b50dfc7ed', 'pattern' => '%sejarah%', 'url' => '/page/sejarah'],
+            ['id' => '2ee13e49-6a35-422f-8bc0-b6d29d4d8f05', 'pattern' => '%pengembang%', 'url' => '/page/tim-pengembang'],
+        ];
+        $stmtUpdMenu = $pdo->prepare(
+            "UPDATE site_menus SET url = ?, updated_at = ? WHERE url = '#' AND (id = ? OR LOWER(label) LIKE ?)"
+        );
+        foreach ($menuTargets as $mt) {
+            $stmtUpdMenu->execute([$mt['url'], $now, $mt['id'], $mt['pattern']]);
+        }
+
+        // 3. Remove dead 404 legacy mandalotim.sch.id icon URLs from menus
+        $pdo->prepare(
+            "UPDATE site_menus SET icon = NULL, updated_at = ? WHERE icon LIKE 'https://mandalotim.sch.id/%' OR icon LIKE 'http://mandalotim.sch.id/%'"
+        )->execute([$now]);
+
+        // 4. Option B: Replace dead 404 external image on news 01b32fea with local /hero-building.webp
+        $deadImgUrl = 'https://mandalotim.sch.id/uploads/img_69c1410a936394.62849061.jpg';
+        $pdo->prepare(
+            "UPDATE site_news
+             SET image_url = CASE WHEN image_url = ? THEN '/hero-building.webp' ELSE image_url END,
+                 content = REPLACE(content, ?, '/hero-building.webp'),
+                 updated_at = ?
+             WHERE id = '01b32fea-c51c-4bc6-9816-ddd2ad632731' OR image_url = ? OR content LIKE ?"
+        )->execute([$deadImgUrl, $deadImgUrl, $now, $deadImgUrl, '%' . $deadImgUrl . '%']);
+
+        $pdo->prepare('INSERT INTO site_migrations (id, applied_at) VALUES (?, ?)')->execute([$migrationId, $now]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}

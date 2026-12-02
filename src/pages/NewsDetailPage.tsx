@@ -242,6 +242,13 @@ export const NewsDetailPage = () => {
               <img
                 src={imageUrl}
                 alt="Hero"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallbackApplied) {
+                    img.dataset.fallbackApplied = '1';
+                    img.src = '/hero-building.webp';
+                  }
+                }}
                 className="absolute inset-0 w-full h-full object-cover blur-sm opacity-60 transform scale-105"
               />
             </>

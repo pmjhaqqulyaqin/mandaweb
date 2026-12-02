@@ -173,11 +173,20 @@ function mw_migrate_schema(PDO $pdo): void
             updated_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS site_migrations (
+            id TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_news_status_date ON site_news(status, publish_date DESC);
         CREATE INDEX IF NOT EXISTS idx_pages_slug ON site_pages(slug);
         CREATE INDEX IF NOT EXISTS idx_contacts_status ON contact_messages(status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
     ");
+
+    if (function_exists('mw_run_one_time_migrations')) {
+        mw_run_one_time_migrations($pdo);
+    }
 }
 
 function mw_audit_log(

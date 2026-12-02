@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Info, User, Trophy, History, Users, Link as LinkIcon, MapPin, Phone, Mail, Facebook, Twitter, Instagram, Globe } from 'lucide-react';
 
 export interface FooterProps {
@@ -55,18 +56,18 @@ export const Footer = ({
               <Info className="w-4 h-4 text-emerald-600" /> Tentang
             </h3>
             <div className="flex flex-col items-center gap-1.5 w-full">
-              <a href="#" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
+              <Link to="/page/sambutan-kepala-madrasah" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
                 <User className="w-4 h-4" /> Kepala Madrasah
-              </a>
-              <a href="#" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
+              </Link>
+              <Link to="/page/visi-misi" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
                 <Trophy className="w-4 h-4" /> Visi dan Misi
-              </a>
-              <a href="#" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
+              </Link>
+              <Link to="/page/sejarah" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
                 <History className="w-4 h-4" /> Sejarah
-              </a>
-              <a href="#" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
+              </Link>
+              <Link to="/page/tim-pengembang" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
                 <Users className="w-4 h-4" /> Pengembang Website
-              </a>
+              </Link>
             </div>
           </div>
 

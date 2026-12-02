@@ -487,8 +487,14 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 $id = mw_clean_text($m['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $label = mw_clean_text($m['label'], 80);
                 $url = mw_safe_import_url((string)($m['url'] ?? '/'));
-                $rawIcon = (string)($m['icon'] ?? '');
-                $icon = $rawIcon !== '' ? (mw_resolve_import_image_url($rawIcon) ?: null) : null;
+                if (function_exists('mw_map_profile_menu_url')) {
+                    $url = mw_map_profile_menu_url($id, $label, $url);
+                }
+                $rawIcon = trim((string)($m['icon'] ?? ''));
+                $icon = null;
+                if ($rawIcon !== '' && !preg_match('#^https?://mandalotim\.sch\.id/#i', $rawIcon)) {
+                    $icon = mw_resolve_import_image_url($rawIcon) ?: null;
+                }
                 $parentId = !empty($m['parentId']) ? mw_clean_text($m['parentId'], 64) : null;
                 $order = (int)($m['order'] ?? 0);
                 $isActive = !isset($m['isActive']) || (bool)$m['isActive'] ? 1 : 0;
@@ -509,12 +515,19 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 : 'INSERT OR IGNORE INTO site_news (id, title, excerpt, content, category, author, image_url, status, publish_date, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
             $stmtNews = $pdo->prepare($newsSql);
+            $deadNewsImg = 'https://mandalotim.sch.id/uploads/img_69c1410a936394.62849061.jpg';
             foreach ($b['news'] as $n) {
                 if (!is_array($n) || empty($n['title'])) continue;
                 $id = mw_clean_text($n['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($n['title'], 200);
-                $content = mw_resolve_import_html((string)($n['content'] ?? ''));
-                $imgUrl = mw_resolve_import_image_url((string)($n['imageUrl'] ?? ''));
+                $rawNewsHtml = str_replace($deadNewsImg, '/hero-building.webp', (string)($n['content'] ?? ''));
+                $content = mw_resolve_import_html($rawNewsHtml);
+                $rawImgUrl = trim((string)($n['imageUrl'] ?? ''));
+                if ($rawImgUrl === $deadNewsImg) {
+                    $imgUrl = '/hero-building.webp';
+                } else {
+                    $imgUrl = mw_resolve_import_image_url($rawImgUrl);
+                }
                 if ($imgUrl === '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $content, $im)) {
                     $imgUrl = mw_safe_import_url($im[1]);
                 }
@@ -559,6 +572,9 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
         if (is_array($b['pages'] ?? null)) {
             if ($shouldClear('pages')) {
                 $pdo->exec('DELETE FROM site_pages');
+                if (function_exists('mw_seed_default_profile_pages')) {
+                    mw_seed_default_profile_pages($pdo, $now);
+                }
             }
             $pageSql = $overwrite
                 ? 'INSERT INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)

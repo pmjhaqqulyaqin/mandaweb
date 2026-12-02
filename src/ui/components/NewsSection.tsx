@@ -96,7 +96,19 @@ export const NewsSection = ({ items, onReadMore }: NewsSectionProps) => {
                   {/* Thumbnail Gambar Utama Berita */}
                   {news.imageUrl && (
                     <div className="w-full aspect-video mb-3 rounded-lg overflow-hidden shrink-0 bg-gray-100 dark:bg-gray-800">
-                      <img src={resolveAssetUrl(news.imageUrl)} alt={news.title} loading="lazy" className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 ease-in-out" />
+                      <img
+                        src={resolveAssetUrl(news.imageUrl)}
+                        alt={news.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.dataset.fallbackApplied) {
+                            img.dataset.fallbackApplied = '1';
+                            img.src = '/hero-building.webp';
+                          }
+                        }}
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 ease-in-out"
+                      />
                     </div>
                   )}
                   {/* Intisari Berita */}

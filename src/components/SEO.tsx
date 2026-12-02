@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useSiteSettings } from '../hooks/api/useSettings';
-import { API_BASE_URL } from '../lib/api';
+import { SERVER_BASE } from '../lib/api';
 
 interface SEOProps {
   title?: string;
@@ -9,11 +9,10 @@ interface SEOProps {
   url?: string;
   imageUrl?: string;
   isArticle?: boolean;
+  noIndex?: boolean;
 }
 
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
-
-export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = false }: SEOProps) => {
+export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = false, noIndex = false }: SEOProps) => {
   const { get } = useSiteSettings();
 
   const siteName = get('school_name') || 'MAN 2 Lombok Timur';
@@ -27,6 +26,9 @@ export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = f
   const finalKeywords = keywords ? `${keywords}, ${defaultKeywords}` : defaultKeywords;
 
   const finalUrl = url || (typeof window !== 'undefined' ? window.location.href : 'https://mandualotim.sch.id');
+  const canonicalUrl = url || (typeof window !== 'undefined'
+    ? `https://mandualotim.sch.id${window.location.pathname === '/' ? '' : window.location.pathname}`
+    : 'https://mandualotim.sch.id');
   const logoUrlRaw = get('logo_url');
   const resolvedLogo = logoUrlRaw ? (logoUrlRaw.startsWith('/') ? `${SERVER_BASE}${logoUrlRaw}` : logoUrlRaw) : '';
   const finalImage = imageUrl || resolvedLogo || '/hero-bg.png';
@@ -72,6 +74,8 @@ export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = f
   return (
     <Helmet>
       <title>{finalTitle}</title>
+      <link rel="canonical" href={canonicalUrl} />
+      {noIndex && <meta name="robots" content="noindex, nofollow" />}
       <meta name="description" content={finalDesc} />
       <meta name="keywords" content={finalKeywords} />
       <meta property="og:type" content={isArticle ? 'article' : 'website'} />

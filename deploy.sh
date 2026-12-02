@@ -26,9 +26,9 @@ else
 fi
 echo ""
 
-echo "[2/4] Rebuild image container mandaweb..."
+echo "[2/4] Rebuild image container mandaweb (web & php)..."
 docker builder prune -f
-docker compose build web
+docker compose build php web
 echo ""
 
 echo "[3/4] Menjalankan ulang container mandaweb (:3081)..."
@@ -36,7 +36,7 @@ if docker ps -a --format '{{.Names}}' | grep -qx 'mandaapp_web_public'; then
   echo "  -> Menghentikan container transisi lama (mandaapp_web_public)..."
   docker rm -f mandaapp_web_public
 fi
-docker compose up -d web
+docker compose up -d php web
 echo ""
 
 echo "[4/4] Verifikasi status container..."

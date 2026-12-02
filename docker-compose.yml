@@ -1,9 +1,27 @@
 services:
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile.php
+    container_name: mandaweb_php
+    restart: always
+    environment:
+      - MANDAWEB_DATA_DIR=/var/www/mandaweb-data
+      - MANDAWEB_TRUST_PROXY=1
+      - MANDAWEB_SETUP_TOKEN=${MANDAWEB_SETUP_TOKEN:-}
+    volumes:
+      - mandaweb_admin_data:/var/www/mandaweb-data
+
   web:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: mandaweb
     restart: always
+    depends_on:
+      - php
     ports:
       - "3081:80"
+
+volumes:
+  mandaweb_admin_data:

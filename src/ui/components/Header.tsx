@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { resolveAssetUrl } from '@/lib/api';
 
 export interface HeaderProps {
   schoolName?: string;
@@ -18,28 +19,20 @@ export interface HeaderProps {
   mapUrl?: string;
   /** Whether the header content is loading */
   isLoading?: boolean;
-  /** Custom destination for the Login button (can be external subdomain URL) */
+  /** Custom destination for the Login button */
   loginUrl?: string;
   /** Custom label for the Login button */
   loginLabel?: string;
-  /** Optional URL resolver for CMS menu links across separated domains */
+  /** Optional URL resolver for CMS menu links */
   resolveMenuUrl?: (url: string) => string;
 }
 
 const isExternalHref = (url: string) => /^(https?:\/\/|mailto:|tel:)/i.test(url);
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
-
-const resolveUrl = (url: string) => {
-  if (!url) return '';
-  if (url.startsWith('http')) return url;
-  if (url.startsWith('/')) return `${SERVER_BASE}${url}`;
-  return url;
-};
+const resolveUrl = (url: string) => resolveAssetUrl(url);
 
 export const Header = ({
-  schoolName = 'MANDALOTIM',
+  schoolName = 'MAN 2 Lombok Timur',
   logoUrl,
   address,
   phone,

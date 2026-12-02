@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../../lib/api';
+import { fetchPublicHybrid } from '../../lib/api';
 
 export function usePages() {
   const queryBySlug = (slug: string) =>
     useQuery({
       queryKey: ['pages', slug],
       queryFn: async () => {
-        const data = await apiClient<any>(`/pages/slug/${slug}`);
+        const encoded = encodeURIComponent(slug);
+        const data = await fetchPublicHybrid<any>(`/pages/slug/${encoded}`, `/pages/slug/${encoded}`);
         return data;
       },
       enabled: !!slug,

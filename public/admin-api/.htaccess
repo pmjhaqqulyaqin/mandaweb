@@ -1,0 +1,12 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny direct access to internal PHP libraries and runtime storage
+    RewriteRule ^(lib|storage)(/|$) - [F,L]
+
+    # Route all admin-api endpoints through front controller
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

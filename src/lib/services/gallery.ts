@@ -1,5 +1,5 @@
-import { apiClient } from '../api';
+import { fetchPublicHybrid } from '../api';
 
 export const galleryService = {
-  getAll: () => apiClient<any[]>('/gallery'),
+  getAll: () => fetchPublicHybrid<any[]>('/gallery', '/gallery'),
 };

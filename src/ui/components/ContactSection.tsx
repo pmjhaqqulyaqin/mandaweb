@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { MapPin, Phone, Mail } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ContactSectionProps {
-  onSubmit?: (data: { name: string; email: string; subject: string; message: string }) => void;
+  onSubmit?: (data: { name: string; email: string; subject: string; message: string }) => Promise<unknown> | void;
   schoolName?: string;
   address?: string;
   phone?: string;
@@ -11,35 +12,64 @@ interface ContactSectionProps {
   logoUrl?: string;
 }
 
+const DEFAULT_MAP_URL =
+  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15774.965706249533!2d116.53603411037699!3d-8.620959400262174!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dcc4ebbd7cd48b1%3A0xc3fec8675123d467!2sMAN%202%20Lombok%20Timur%20(Selong)!5e0!3m2!1sen!2sid!4v1700000000000!5m2!1sen!2sid';
+
+function getSafeMapUrl(url?: string): string {
+  if (!url) return DEFAULT_MAP_URL;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'https:') return parsed.toString();
+  } catch {
+    // fallback below
+  }
+  return DEFAULT_MAP_URL;
+}
+
 export const ContactSection = ({
   onSubmit,
   schoolName = 'MAN 2 LOMBOK TIMUR',
   address = 'Jln. Pendidikan No. 1, Selong, Lombok Timur',
   phone = '0376-21xxx',
   email = 'info@mandualotim.sch.id',
-  mapEmbedUrl = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15774.965706249533!2d116.53603411037699!3d-8.620959400262174!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dcc4ebbd7cd48b1%3A0xc3fec8675123d467!2sMAN%202%20Lombok%20Timur%20(Selong)!5e0!3m2!1sen!2sid!4v1700000000000!5m2!1sen!2sid',
+  mapEmbedUrl = DEFAULT_MAP_URL,
   logoUrl,
 }: ContactSectionProps) => {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const safeMapUrl = getSafeMapUrl(mapEmbedUrl);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
-      alert('Harap isi nama, email, dan pesan.');
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedMessage = formData.message.trim();
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      toast.error('Harap isi nama, email, dan pesan.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      toast.error('Format email tidak valid.');
+      return;
+    }
+    if (!onSubmit) return;
+
     setStatus('sending');
-    if (onSubmit) {
-      try {
-        onSubmit({ ...formData, subject: formData.subject || 'Pesan dari Website' });
-        setStatus('sent');
-        setFormData({ name: '', email: '', subject: '', message: '' });
-        setTimeout(() => setStatus('idle'), 3000);
-      } catch {
-        setStatus('error');
-        setTimeout(() => setStatus('idle'), 3000);
-      }
+    try {
+      await onSubmit({
+        name: trimmedName,
+        email: trimmedEmail,
+        subject: formData.subject.trim() || 'Pesan dari Website',
+        message: trimmedMessage,
+      });
+      setStatus('sent');
+      setFormData({ name: '', email: '', subject: '', message: '' });
+      toast.success('Pesan Anda berhasil dikirim.');
+      setTimeout(() => setStatus('idle'), 3000);
+    } catch {
+      setStatus('error');
+      toast.error('Gagal mengirim pesan. Silakan coba beberapa saat lagi.');
+      setTimeout(() => setStatus('idle'), 4000);
     }
   };
 
@@ -66,7 +96,7 @@ export const ContactSection = ({
           {/* Left Column - Contact Form */}
           <div className="flex flex-col justify-center h-full w-full lg:px-4">
             <h2 className="text-2xl font-bold text-text-primary dark:text-text-darkPrimary mb-6 text-center">
-              Contact
+              Hubungi Kami
             </h2>
             
             <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
@@ -148,9 +178,9 @@ export const ContactSection = ({
                     {phone}
                   </p>
                   <p className="flex items-center gap-2">
-                    <a href="https://mandualotim.sch.id" className="hover:text-green-500 transition-colors">
+                    <a href={`mailto:${email}`} className="inline-flex items-center gap-1.5 hover:text-emerald-600 transition-colors">
                       <Mail className="w-4 h-4 text-emerald-600" /> 
-                      mandualotim.sch.id
+                      {email}
                     </a>
                   </p>
                 </div>
@@ -160,7 +190,7 @@ export const ContactSection = ({
             {/* Map Container */}
             <div className="relative w-full flex-1 min-h-[350px] mt-2 rounded-xl overflow-hidden border border-border-light dark:border-border-dark shadow-sm bg-gray-100 dark:bg-gray-800">
               <iframe 
-                src={mapEmbedUrl} 
+                src={safeMapUrl} 
                 className="absolute inset-0 w-full h-full"
                 style={{ border: 0 }} 
                 allowFullScreen={false} 

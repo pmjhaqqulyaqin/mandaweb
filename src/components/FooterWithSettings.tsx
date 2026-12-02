@@ -1,13 +1,10 @@
 import { Footer } from '@/ui/components/Footer';
 import { useSiteSettings } from '../hooks/api/useSettings';
-import { API_BASE_URL } from '../lib/api';
-
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
+import { resolveAssetUrl } from '../lib/api';
 
 export const FooterWithSettings = () => {
   const { get, getRelatedWebsites } = useSiteSettings();
-  const logoUrl = get('logo_url');
-  const resolvedLogo = logoUrl ? (logoUrl.startsWith('/') ? `${SERVER_BASE}${logoUrl}` : logoUrl) : undefined;
+  const resolvedLogo = resolveAssetUrl(get('logo_url')) || undefined;
 
   return (
     <Footer

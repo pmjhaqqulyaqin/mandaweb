@@ -1,0 +1,147 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('MANDAWEB_APP')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+const MW_MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function mw_allowed_upload_map(string $purpose): array
+{
+    $images = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+    if ($purpose === 'image') {
+        return $images;
+    }
+    return array_merge($images, [
+        'application/pdf' => 'pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'application/zip' => 'zip',
+        'application/x-zip-compressed' => 'zip',
+    ]);
+}
+
+function mw_handle_upload(array $file, string $purpose = 'document'): array
+{
+    if (!isset($file['error']) || is_array($file['error'])) {
+        mw_error('Parameter berkas tidak valid.', 400);
+    }
+
+    switch ($file['error']) {
+        case UPLOAD_ERR_OK:
+            break;
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE:
+            mw_error('Ukuran berkas melebihi batas maksimum (10 MB).', 413);
+        case UPLOAD_ERR_NO_FILE:
+            mw_error('Tidak ada berkas yang diunggah.', 422);
+        default:
+            mw_error('Gagal mengunggah berkas.', 500);
+    }
+
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0 || $size > MW_MAX_UPLOAD_BYTES) {
+        mw_error('Ukuran berkas harus antara 1 byte hingga 10 MB.', 422);
+    }
+
+    $tmpPath = (string)($file['tmp_name'] ?? '');
+    if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+        mw_error('Sumber berkas unggahan tidak valid.', 400);
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $detectedMime = strtolower((string)$finfo->file($tmpPath));
+    $allowed = mw_allowed_upload_map($purpose);
+
+    if (!isset($allowed[$detectedMime])) {
+        mw_error('Tipe berkas tidak diizinkan (' . $detectedMime . ').', 415);
+    }
+
+    $ext = $allowed[$detectedMime];
+
+    // Extra validation for images and PDFs
+    if (str_starts_with($detectedMime, 'image/')) {
+        $imgInfo = @getimagesize($tmpPath);
+        if ($imgInfo === false) {
+            mw_error('Berkas gambar rusak atau bukan gambar yang valid.', 422);
+        }
+    } elseif ($detectedMime === 'application/pdf') {
+        $head = file_get_contents($tmpPath, false, null, 0, 5);
+        if ($head !== '%PDF-') {
+            mw_error('Berkas PDF tidak valid.', 422);
+        }
+    }
+
+    $storedName = bin2hex(random_bytes(16)) . '.' . $ext;
+    $uploadDir = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0750, true);
+    }
+
+    $destPath = $uploadDir . DIRECTORY_SEPARATOR . $storedName;
+    if (!move_uploaded_file($tmpPath, $destPath)) {
+        mw_error('Gagal menyimpan berkas ke penyimpanan server.', 500);
+    }
+    @chmod($destPath, 0640);
+
+    $origName = basename((string)($file['name'] ?? $storedName));
+    $origName = preg_replace('/[^a-zA-Z0-9._ -]+/', '_', $origName) ?: $storedName;
+
+    return [
+        'originalName' => substr($origName, 0, 180),
+        'storedName' => $storedName,
+        'size' => $size,
+        'fileType' => $ext === 'jpg' || $ext === 'png' || $ext === 'webp' ? 'img' : $ext,
+        'mimeType' => $detectedMime,
+        'publicUrl' => '/admin-api/public/media/' . $storedName,
+    ];
+}
+
+function mw_serve_stored_file(string $storedName, ?string $downloadFilename = null): void
+{
+    if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $storedName)) {
+        mw_error('Berkas tidak ditemukan.', 404);
+    }
+
+    $path = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $storedName;
+    if (!is_file($path)) {
+        mw_error('Berkas tidak ditemukan.', 404);
+    }
+
+    $ext = strtolower(pathinfo($storedName, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'jpg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'zip' => 'application/zip',
+    ];
+    $mime = $mimeMap[$ext] ?? 'application/octet-stream';
+
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($path));
+        if ($downloadFilename !== null) {
+            $safeName = str_replace(['"', "\r", "\n", '\\', '/'], '_', $downloadFilename);
+            header('Content-Disposition: attachment; filename="' . $safeName . '"');
+        } else {
+            header_remove('Pragma');
+            header('Content-Disposition: inline; filename="' . $storedName . '"');
+            header('Cache-Control: public, max-age=86400');
+        }
+    }
+
+    readfile($path);
+    exit;
+}

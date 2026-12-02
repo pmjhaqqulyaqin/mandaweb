@@ -2,9 +2,11 @@ import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { FloatingActionButton, ScrollToTopButton } from '@/ui';
 import { Toaster } from 'sonner';
-import { APP_URL } from './lib/config';
+import { useFavicon } from './hooks/useFavicon';
+import { AdminAuthProvider } from './pages/admin/AdminAuthContext';
+import { ProtectedAdminRoute } from './pages/admin/ProtectedAdminRoute';
 
-// Lazy loading all pages
+// Lazy loading all public & standalone admin pages
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
 const NewsPage = React.lazy(() => import('./pages/NewsPage').then(m => ({ default: m.NewsPage })));
 const NewsDetailPage = React.lazy(() => import('./pages/NewsDetailPage').then(m => ({ default: m.NewsDetailPage })));
@@ -13,6 +15,9 @@ const DynamicPage = React.lazy(() => import('./pages/DynamicPage').then(m => ({ 
 const PPDBInfoPage = React.lazy(() => import('./pages/ppdb/PPDBInfoPage').then(m => ({ default: m.PPDBInfoPage })));
 const MaintenancePage = React.lazy(() => import('./pages/MaintenancePage').then(m => ({ default: m.MaintenancePage })));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
+const AdminLoginPage = React.lazy(() => import('./pages/admin/AdminLoginPage').then(m => ({ default: m.AdminLoginPage })));
+const AdminSetupPage = React.lazy(() => import('./pages/admin/AdminSetupPage').then(m => ({ default: m.AdminSetupPage })));
+const AdminDashboardPage = React.lazy(() => import('./pages/admin/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 
 // Lazy-load MaintenanceGuard
 const MaintenanceGuard = React.lazy(() => import('./components/MaintenanceGuard').then(m => ({ default: m.MaintenanceGuard })));
@@ -23,27 +28,6 @@ const PageSpinner = () => (
     <div className="w-10 h-10 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin" />
   </div>
 );
-
-// ============================================================
-// ExternalRedirect — redirects app-only paths to APP subdomain
-// ============================================================
-function ExternalRedirect() {
-  const location = useLocation();
-
-  useEffect(() => {
-    const target = `${APP_URL}${location.pathname}${location.search}${location.hash}`;
-    window.location.replace(target);
-  }, [location]);
-
-  return (
-    <div className="flex h-screen w-full items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-gray-500 text-sm">Mengalihkan ke aplikasi MANDAAP...</p>
-      </div>
-    </div>
-  );
-}
 
 // ============================================================
 // ScrollToTop — scrolls to top on route change
@@ -60,6 +44,8 @@ function ScrollToTop() {
 // App Component
 // ============================================================
 function AppRoutes() {
+  useFavicon();
+
   return (
     <>
       <ScrollToTop />
@@ -88,19 +74,15 @@ function AppRoutes() {
           {/* ━━ Maintenance Page (direct access) ━━ */}
           <Route path="/maintenance" element={<MaintenancePage />} />
 
-          {/* ━━ App-only paths — 301-style redirect to app.mandualotim.sch.id ━━ */}
-          <Route path="/login" element={<ExternalRedirect />} />
-          <Route path="/select-role" element={<ExternalRedirect />} />
-          <Route path="/dashboard/*" element={<ExternalRedirect />} />
-          <Route path="/portal-ortu" element={<ExternalRedirect />} />
-          <Route path="/portal-ortu/*" element={<ExternalRedirect />} />
-          <Route path="/attendance/*" element={<ExternalRedirect />} />
-          <Route path="/update-data-siswa" element={<ExternalRedirect />} />
-          <Route path="/alumni-public" element={<ExternalRedirect />} />
-          <Route path="/ppdb/daftar/:jalurId" element={<ExternalRedirect />} />
-          <Route path="/ppdb/daftar-ulang" element={<ExternalRedirect />} />
-          <Route path="/ppdb/verifikasi" element={<ExternalRedirect />} />
-          <Route path="/services/:slug" element={<ExternalRedirect />} />
+          {/* ━━ Standalone Public Website Admin Routes ━━ */}
+          <Route path="/login" element={<AdminLoginPage />} />
+          <Route path="/setup-admin" element={<AdminSetupPage />} />
+          <Route path="/dashboard" element={
+            <ProtectedAdminRoute><AdminDashboardPage /></ProtectedAdminRoute>
+          } />
+          <Route path="/dashboard/*" element={
+            <ProtectedAdminRoute><AdminDashboardPage /></ProtectedAdminRoute>
+          } />
 
           {/* ━━ 404 ━━ */}
           <Route path="*" element={<NotFoundPage />} />
@@ -124,7 +106,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AdminAuthProvider>
+        <AppRoutes />
+      </AdminAuthProvider>
     </BrowserRouter>
   );
 }

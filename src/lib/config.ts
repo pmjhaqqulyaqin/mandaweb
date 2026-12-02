@@ -1,34 +1,51 @@
-export const APP_URL = (
-  import.meta.env.VITE_APP_URL || 'https://app.mandualotim.sch.id'
-).replace(/\/$/, '');
-
-const APP_PATH_PREFIXES = [
-  '/login',
-  '/select-role',
-  '/dashboard',
-  '/portal-ortu',
-  '/attendance',
-  '/update-data-siswa',
-  '/alumni-public',
-  '/ppdb/daftar',
-  '/ppdb/daftar-ulang',
-  '/ppdb/verifikasi',
-  '/services',
-  '/page/cetak-kartu-pelajar',
-];
-
 /**
- * Checks whether a relative path belongs to app.mandualotim.sch.id
- * and resolves it to the full application URL if so.
+ * Sanitize navigation URLs for internal website routing and safe external links.
+ * Blocks dangerous URI schemes (javascript:, data:, vbscript:) and keeps public paths on this domain.
  */
-export function resolveWebsiteOrAppUrl(url: string): string {
+export function sanitizePublicUrl(url: string): string {
   if (!url) return '/';
-  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(url)) return url;
+  const trimmed = url.trim();
+  if (!trimmed) return '/';
 
-  const normalized = url.startsWith('/') ? url : `/${url}`;
-  const isAppPath = APP_PATH_PREFIXES.some(
-    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`) || normalized.startsWith(`${prefix}?`)
-  );
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+    return '/';
+  }
 
-  return isAppPath ? `${APP_URL}${normalized}` : normalized;
+  // Block accidental legacy links pointing to app.mandualotim.sch.id
+  if (/^https?:\/\/app\.mandualotim\.sch\.id(\/|$)/i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.pathname === '/ppdb' || parsed.pathname.startsWith('/ppdb/')) {
+        return '/ppdb';
+      }
+      if (parsed.pathname.startsWith('/services')) {
+        return '/page/layanan';
+      }
+      if (parsed.pathname === '/login') {
+        return '/login';
+      }
+      if (parsed.pathname.startsWith('/dashboard')) {
+        return '/dashboard';
+      }
+      return '/';
+    } catch {
+      return '/';
+    }
+  }
+
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
+export function isSafeHttpUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url.trim(), 'https://mandualotim.sch.id');
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }

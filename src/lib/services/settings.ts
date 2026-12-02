@@ -1,4 +1,4 @@
-import { apiClient } from '../api';
+import { fetchPublicHybrid } from '../api';
 
 export interface SettingItem {
   id?: string;
@@ -9,5 +9,5 @@ export interface SettingItem {
 }
 
 export const settingsService = {
-  getPublic: () => apiClient<SettingItem[]>('/settings/public'),
+  getPublic: () => fetchPublicHybrid<SettingItem[]>('/settings', '/settings/public'),
 };

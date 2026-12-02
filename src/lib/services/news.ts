@@ -1,6 +1,6 @@
-import { apiClient } from '../api';
+import { fetchPublicHybrid } from '../api';
 
 export const newsService = {
-  getAll: () => apiClient<any[]>('/news'),
-  getSummary: (limit = 6) => apiClient<any[]>(`/news/summary?limit=${limit}`),
+  getAll: () => fetchPublicHybrid<any[]>('/news', '/news'),
+  getSummary: (limit = 6) => fetchPublicHybrid<any[]>(`/news/summary?limit=${limit}`, `/news/summary?limit=${limit}`),
 };

@@ -1,0 +1,206 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('MANDAWEB_APP')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function mw_db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    if (!extension_loaded('pdo_sqlite')) {
+        mw_error('Ekstensi PHP pdo_sqlite tidak tersedia di server.', 500);
+    }
+
+    $dbPath = mw_data_dir() . DIRECTORY_SEPARATOR . 'mandaweb.sqlite';
+    $pdo = new PDO('sqlite:' . $dbPath, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+
+    @chmod($dbPath, 0640);
+
+    $pdo->exec('PRAGMA journal_mode = WAL;');
+    $pdo->exec('PRAGMA foreign_keys = ON;');
+    $pdo->exec('PRAGMA busy_timeout = 5000;');
+
+    mw_migrate_schema($pdo);
+    return $pdo;
+}
+
+function mw_migrate_schema(PDO $pdo): void
+{
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS admin_users (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            email TEXT NOT NULL UNIQUE,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'admin',
+            password_hash TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            last_login_at TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS auth_rate_limits (
+            rate_key TEXT PRIMARY KEY,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            first_attempt_at INTEGER NOT NULL,
+            locked_until INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id TEXT PRIMARY KEY,
+            admin_id TEXT NULL,
+            admin_username TEXT NULL,
+            action TEXT NOT NULL,
+            target_type TEXT NULL,
+            target_id TEXT NULL,
+            ip_address TEXT NOT NULL,
+            user_agent TEXT NULL,
+            details TEXT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_settings (
+            setting_key TEXT PRIMARY KEY,
+            setting_value TEXT NULL,
+            setting_group TEXT NOT NULL DEFAULT 'general',
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_menus (
+            id TEXT PRIMARY KEY,
+            label TEXT NOT NULL,
+            url TEXT NOT NULL,
+            icon TEXT NULL,
+            parent_id TEXT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_news (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            excerpt TEXT NULL,
+            content TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'General',
+            author TEXT NOT NULL DEFAULT 'Admin MAN 2',
+            image_url TEXT NULL,
+            status TEXT NOT NULL DEFAULT 'Published',
+            publish_date TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_gallery (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT NULL,
+            url TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'General',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_pages (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            meta_description TEXT NULL,
+            cover_image TEXT NULL,
+            content TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Published',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_announcements (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT NULL,
+            type TEXT NOT NULL DEFAULT 'announcement',
+            image_url TEXT NULL,
+            link_url TEXT NULL,
+            link_label TEXT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_downloads (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT NULL,
+            file_name TEXT NOT NULL,
+            stored_name TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            file_size INTEGER NOT NULL DEFAULT 0,
+            file_type TEXT NOT NULL DEFAULT 'pdf',
+            category TEXT NOT NULL DEFAULT 'pdf_documents',
+            download_count INTEGER NOT NULL DEFAULT 0,
+            is_published INTEGER NOT NULL DEFAULT 1,
+            uploaded_by TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'unread',
+            ip_address TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_news_status_date ON site_news(status, publish_date DESC);
+        CREATE INDEX IF NOT EXISTS idx_pages_slug ON site_pages(slug);
+        CREATE INDEX IF NOT EXISTS idx_contacts_status ON contact_messages(status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+    ");
+}
+
+function mw_audit_log(
+    ?string $adminId,
+    ?string $username,
+    string $action,
+    ?string $targetType = null,
+    ?string $targetId = null,
+    string $details = ''
+): void {
+    try {
+        $stmt = mw_db()->prepare(
+            'INSERT INTO audit_logs (id, admin_id, admin_username, action, target_type, target_id, ip_address, user_agent, details, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250);
+        $stmt->execute([
+            mw_uuid_v4(),
+            $adminId,
+            $username,
+            $action,
+            $targetType,
+            $targetId,
+            mw_client_ip(),
+            $ua,
+            substr($details, 0, 500),
+            mw_now_iso(),
+        ]);
+    } catch (Throwable) {
+        // Do not break user flow if audit write fails
+    }
+}

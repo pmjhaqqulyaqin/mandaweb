@@ -6,7 +6,7 @@ import { FooterWithSettings } from '../components/FooterWithSettings';
 import { HeaderWithSettings } from '../components/HeaderWithSettings';
 import { SEO } from '../components/SEO';
 import SafeHtml from '../components/SafeHtml';
-import { APP_URL } from '../lib/config';
+import { isSafeHttpUrl } from '../lib/config';
 
 const CATEGORY_LABEL: Record<string, string> = {
   Academic: 'Akademik',
@@ -85,16 +85,16 @@ export const NewsDetailPage = () => {
     const text = article?.title || 'Berita Terkini';
     switch (platform) {
       case 'facebook':
-        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
+        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
         break;
       case 'twitter':
-        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank');
+        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
         break;
       case 'linkedin':
-        window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank');
+        window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
         break;
       case 'whatsapp':
-        window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank');
+        window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank', 'noopener,noreferrer');
         break;
       case 'email':
         window.location.href = `mailto:?subject=${encodeURIComponent(text)}&body=${encodeURIComponent('Cek berita ini: ' + url)}`;
@@ -134,13 +134,15 @@ export const NewsDetailPage = () => {
       const iframe = container.querySelector('iframe');
       const overlay = container.querySelector('.pdf-loading-overlay') as HTMLElement;
 
-      if (!url || !iframe) return;
+      if (!url || !iframe || !isSafeHttpUrl(url)) return;
       container.setAttribute('data-processed', 'true');
 
       try {
+        const parsedUrl = new URL(url, window.location.origin);
+        const safeUrl = parsedUrl.toString();
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 15000);
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await fetch(safeUrl, { signal: controller.signal });
         clearTimeout(timeoutId);
 
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
@@ -150,20 +152,45 @@ export const NewsDetailPage = () => {
         const blobUrl = URL.createObjectURL(blob);
         const bodyViewer = container.querySelector('.pdf-body-viewer');
         if (bodyViewer) {
-          bodyViewer.innerHTML = `
-            <object data="${blobUrl}" type="application/pdf" width="100%" height="700px" style="display: block; border: none;">
-              <embed src="${blobUrl}" type="application/pdf" width="100%" height="700px" />
-              <div style="padding: 40px; text-align: center;">
-                <p>Preview tidak didukung di browser ini.</p>
-                <a href="${url}" target="_blank" style="color: blue; text-decoration: underline;">Unduh File PDF</a>
-              </div>
-            </object>
-          `;
+          bodyViewer.innerHTML = '';
+          const obj = document.createElement('object');
+          obj.setAttribute('data', blobUrl);
+          obj.setAttribute('type', 'application/pdf');
+          obj.setAttribute('width', '100%');
+          obj.setAttribute('height', '700px');
+          obj.style.display = 'block';
+          obj.style.border = 'none';
+
+          const embed = document.createElement('embed');
+          embed.setAttribute('src', blobUrl);
+          embed.setAttribute('type', 'application/pdf');
+          embed.setAttribute('width', '100%');
+          embed.setAttribute('height', '700px');
+          obj.appendChild(embed);
+
+          const fallback = document.createElement('div');
+          fallback.style.padding = '40px';
+          fallback.style.textAlign = 'center';
+          const p = document.createElement('p');
+          p.textContent = 'Preview tidak didukung di browser ini.';
+          const a = document.createElement('a');
+          a.setAttribute('href', safeUrl);
+          a.setAttribute('target', '_blank');
+          a.setAttribute('rel', 'noopener noreferrer');
+          a.style.color = 'blue';
+          a.style.textDecoration = 'underline';
+          a.textContent = 'Unduh File PDF';
+          fallback.appendChild(p);
+          fallback.appendChild(a);
+          obj.appendChild(fallback);
+          bodyViewer.appendChild(obj);
         }
       } catch (error) {
         console.error('PDF Loading Error:', error);
         if (overlay) {
-          overlay.innerHTML = `<p style="color: #ef4444; font-size: 13px;">Gagal memuat preview otomatis. Silakan klik tombol Unduh atau gunakan tombol Tab Baru.</p>`;
+          overlay.textContent = 'Gagal memuat preview otomatis. Silakan klik tombol Unduh atau gunakan tombol Tab Baru.';
+          overlay.style.color = '#ef4444';
+          overlay.style.fontSize = '13px';
           setTimeout(() => {
             overlay.style.opacity = '0';
             setTimeout(() => (overlay.style.display = 'none'), 500);
@@ -613,15 +640,26 @@ export const NewsDetailPage = () => {
                   </h3>
                   <ul className="space-y-2">
                     <li>
-                      <a
-                        href={`${APP_URL}/login`}
+                      <Link
+                        to="/page/layanan"
                         className="flex items-center gap-3 p-2.5 rounded-xl bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors shadow-sm text-sm font-medium text-text-primary dark:text-text-darkPrimary"
                       >
                         <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs">
                           🎓
                         </div>
-                        Aplikasi MANDAAP
-                      </a>
+                        Layanan Publik (PTSP)
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        to="/ppdb"
+                        className="flex items-center gap-3 p-2.5 rounded-xl bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors shadow-sm text-sm font-medium text-text-primary dark:text-text-darkPrimary"
+                      >
+                        <div className="w-7 h-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-600 text-xs">
+                          📋
+                        </div>
+                        Info PMB / PPDB
+                      </Link>
                     </li>
                     <li>
                       <Link

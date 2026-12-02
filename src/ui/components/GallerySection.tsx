@@ -1,15 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Instagram, Facebook, Twitter, MessageCircle, Share2 } from 'lucide-react';
+import { resolveAssetUrl, SERVER_BASE } from '@/lib/api';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
-
-const resolveUrl = (url: string) => {
-  if (!url) return '';
-  if (url.startsWith('http')) return url;
-  if (url.startsWith('/')) return `${SERVER_BASE}${url}`;
-  return url;
-};
+const resolveUrl = (url: string) => resolveAssetUrl(url);
 
 /** Convert upload URLs → /uploads/thumb/file.webp?w=400 for lightweight thumbnails */
 const toThumb = (url: string, width = 400) => {
@@ -40,7 +33,7 @@ const galleryItems = [
     imageUrl: 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&q=80&w=800',
     title: 'Basketball Championship',
     category: 'Sports',
-    description: 'MANDALOTIM varsity team celebrating their regional victory.'
+    description: 'MAN 2 Lombok Timur varsity team celebrating their regional victory.'
   },
   {
     id: 3,
@@ -168,10 +161,10 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-8">
           <h2 className="text-xl font-heading font-bold tracking-tight text-text-primary dark:text-text-darkPrimary sm:text-2xl text-balance">
-            Life at <span className="text-primary">MANDALOTIM</span>
+            Galeri <span className="text-primary">MAN 2 Lombok Timur</span>
           </h2>
           <p className="mt-2 text-sm text-text-secondary">
-            Explore our vibrant campus life, extracurricular activities, and memorable events that shape our students' journey.
+            Dokumentasi kegiatan akademik, ekstrakurikuler, prestasi siswa, dan kehidupan madrasah.
           </p>
         </div>
 
@@ -250,7 +243,7 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
                         <button 
                           onClick={() => {
                             const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(absoluteImageUrl)}`, '_blank');
+                            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(absoluteImageUrl)}`, '_blank', 'noopener,noreferrer');
                             setOpenShareId(null);
                           }}
                           className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
@@ -262,8 +255,8 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
                         <button 
                           onClick={() => {
                             const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            const text = `Lihat galeri "${item.title}" di MANDALOTIM: ${absoluteImageUrl}`;
-                            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+                            const text = `Lihat galeri "${item.title}" di MAN 2 Lombok Timur: ${absoluteImageUrl}`;
+                            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
                             setOpenShareId(null);
                           }}
                           className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
@@ -275,8 +268,8 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
                         <button 
                           onClick={() => {
                             const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            const text = `Lihat galeri "${item.title}" di MANDALOTIM!`;
-                            window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(absoluteImageUrl)}&text=${encodeURIComponent(text)}`, '_blank');
+                            const text = `Lihat galeri "${item.title}" di MAN 2 Lombok Timur!`;
+                            window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(absoluteImageUrl)}&text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
                             setOpenShareId(null);
                           }}
                           className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
@@ -306,7 +299,7 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
                               try {
                                 await navigator.share({
                                   title: item.title,
-                                  text: `Lihat foto galeri "${item.title}" di MANDALOTIM!`,
+                                  text: `Lihat foto galeri "${item.title}" di MAN 2 Lombok Timur!`,
                                   url: absoluteImageUrl,
                                 });
                               } catch (err) {

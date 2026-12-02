@@ -11,23 +11,22 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isHiddenByModal, setIsHiddenByModal] = useState(false);
-  const [isDashboard, setIsDashboard] = useState(false);
+  const [isHiddenByAdminRoute, setIsHiddenByAdminRoute] = useState(false);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { theme, setTheme } = useTheme();
 
-  // Detect dashboard route to reposition FAB to the right side
+  // Hide public FAB on standalone admin routes (/login, /setup-admin, /dashboard)
   useEffect(() => {
     const checkPath = () => {
-      setIsDashboard(window.location.pathname.startsWith('/dashboard'));
+      const p = window.location.pathname;
+      setIsHiddenByAdminRoute(
+        p.startsWith('/dashboard') || p.startsWith('/login') || p.startsWith('/setup-admin')
+      );
     };
     checkPath();
 
-    // Listen for navigation changes (popstate for browser back/forward)
     window.addEventListener('popstate', checkPath);
-
-    // Also observe URL changes via MutationObserver on <title> or polling
-    // We'll use a lightweight interval since React Router doesn't fire popstate
-    const pathInterval = setInterval(checkPath, 500);
+    const pathInterval = setInterval(checkPath, 400);
 
     return () => {
       window.removeEventListener('popstate', checkPath);
@@ -104,7 +103,7 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
 
   const openDeveloper = useCallback(() => {
     if (developerUrl && developerUrl !== '#') {
-      window.open(developerUrl, '_blank');
+      window.open(developerUrl, '_blank', 'noopener,noreferrer');
     } else {
       const footer = document.querySelector('footer');
       if (footer) footer.scrollIntoView({ behavior: 'smooth' });
@@ -215,22 +214,14 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
   const arcEnd = 80;    // degrees
   const arcStep = (arcEnd - arcStart) / (totalButtons - 1);
 
-  // Determine position: left for public pages, right for dashboard
-  const positionStyle: React.CSSProperties = isDashboard
-    ? { right: '20px', left: 'auto' }
-    : { left: '20px', right: 'auto' };
-
-  // When on right side, arc should expand to the left (flip x)
-  const xMultiplier = isDashboard ? -1 : 1;
-
-  // Completely hidden when modal is active
-  if (isHiddenByModal) return null;
+  // Completely hidden when modal or admin route is active
+  if (isHiddenByModal || isHiddenByAdminRoute) return null;
 
   return (
     <>
       {/* Dim Overlay */}
       <div
-        className={`fixed inset-0 z-[9998] transition-opacity duration-300 pointer-events-none print:hidden ${isDashboard ? 'hidden md:block' : ''}`}
+        className="fixed inset-0 z-[9998] transition-opacity duration-300 pointer-events-none print:hidden"
         style={{
           backgroundColor: 'rgba(0, 0, 0, 0.4)',
           opacity: isOpen ? 1 : 0,
@@ -240,12 +231,13 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
       />
 
       <div
-        className={`fab-container fixed top-1/2 z-[9999] print:hidden ${isDashboard ? 'hidden md:block' : ''}`}
+        className="fab-container fixed top-1/2 z-[9999] print:hidden"
         style={{
-          ...positionStyle,
+          left: '20px',
+          right: 'auto',
           transform: isVisible
             ? 'translateY(-50%) translateX(0)'
-            : `translateY(-50%) translateX(${isDashboard ? '80px' : '-80px'})`,
+            : 'translateY(-50%) translateX(-80px)',
           transition: 'transform 350ms cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
@@ -279,7 +271,7 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
       {actions.map((action, i) => {
         const angleDeg = arcStart + i * arcStep;
         const angleRad = (angleDeg * Math.PI) / 180;
-        const x = Math.cos(angleRad) * RADIUS * xMultiplier;
+        const x = Math.cos(angleRad) * RADIUS;
         const y = Math.sin(angleRad) * RADIUS;
 
         return (
@@ -310,18 +302,11 @@ export function FloatingActionButton({ developerUrl = '#' }: FloatingActionButto
             >
               {action.icon}
             </button>
-            {/* Tooltip — direction changes based on position (left vs right) */}
-            {isDashboard ? (
-              <span className="absolute right-full mr-3 top-1/2 -translate-y-1/2 whitespace-nowrap bg-gray-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-lg">
-                {action.label}
-                <span className="absolute left-full top-1/2 -translate-y-1/2 border-4 border-transparent border-l-gray-900" />
-              </span>
-            ) : (
-              <span className="absolute left-full ml-3 top-1/2 -translate-y-1/2 whitespace-nowrap bg-gray-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-lg">
-                {action.label}
-                <span className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-gray-900" />
-              </span>
-            )}
+            {/* Tooltip */}
+            <span className="absolute left-full ml-3 top-1/2 -translate-y-1/2 whitespace-nowrap bg-gray-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-lg">
+              {action.label}
+              <span className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-gray-900" />
+            </span>
           </div>
         );
       })}

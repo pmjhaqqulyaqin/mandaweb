@@ -289,16 +289,22 @@ export const NewsPage = () => {
   const [searchParams] = useSearchParams();
   const initialCategory = searchParams.get('kategori') || 'Semua';
   const initialSearch = searchParams.get('q') || searchParams.get('search') || '';
+  const isArchiveMode = searchParams.get('arsip') === 'true';
 
   const [activeCategory, setActiveCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [visibleCount, setVisibleCount] = useState(9);
+  const [visibleCount, setVisibleCount] = useState(isArchiveMode ? 100 : 9);
 
   useEffect(() => {
     const kat = searchParams.get('kategori');
     const q = searchParams.get('q') || searchParams.get('search');
+    const arsip = searchParams.get('arsip') === 'true';
     if (kat) setActiveCategory(kat);
     if (q !== null) setSearchQuery(q);
+    if (arsip) {
+      setActiveCategory('Semua');
+      setVisibleCount(200);
+    }
   }, [searchParams]);
 
   const { queryAll } = useNews();

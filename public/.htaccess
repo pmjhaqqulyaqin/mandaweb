@@ -1,0 +1,45 @@
+# ============================================================
+# Mandaweb — Apache Configuration (SPA + Standalone PHP Admin)
+# ============================================================
+
+Options -Indexes -MultiViews
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+# Block access to hidden/sensitive files (.env, .git, backups, databases, logs)
+<FilesMatch "^\.|(\.(bak|config|sql|sqlite|sqlite3|db|fla|psd|ini|log|sh|inc|swp|dist|zip|tar|gz))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Pass Authorization header if needed
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Keep standalone PHP admin API & reverse-proxied endpoints untouched
+    RewriteRule ^admin-api/ - [L]
+    RewriteRule ^api/ - [L]
+    RewriteRule ^uploads/ - [L]
+
+    # Serve existing files and directories directly
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # SPA fallback to index.html
+    RewriteRule ^ index.html [L]
+</IfModule>

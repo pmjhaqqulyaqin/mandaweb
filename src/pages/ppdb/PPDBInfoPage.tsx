@@ -6,8 +6,7 @@ import {
 import { HeaderWithSettings } from '../../components/HeaderWithSettings';
 import { FooterWithSettings } from '../../components/FooterWithSettings';
 import { SEO } from '../../components/SEO';
-import { apiClient, API_BASE_URL } from '../../lib/api';
-import { APP_URL } from '../../lib/config';
+import { apiClient, SERVER_BASE } from '../../lib/api';
 import { toast } from 'sonner';
 
 // ============================================================
@@ -57,10 +56,12 @@ const JalurCard = ({
   jalur,
   index,
   isVisible,
+  onOpenGuide,
 }: {
   jalur: any;
   index: number;
   isVisible: boolean;
+  onOpenGuide: (jalur: any) => void;
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -103,9 +104,9 @@ const JalurCard = ({
 
   const persyaratanList = jalur.persyaratan ? jalur.persyaratan.split(';').filter(Boolean) : [];
 
-  // CTA redirects to APP for form (Decision A.1 Option B)
+  // Show registration guide modal on public website
   const handleDaftar = () => {
-    window.location.href = `${APP_URL}/ppdb/daftar/${jalur.id}`;
+    onOpenGuide(jalur);
   };
 
   return (
@@ -220,7 +221,7 @@ const JalurCard = ({
         >
           {isOpen ? (
             <>
-              Daftar Sekarang
+              Panduan Pendaftaran
               <ArrowRight size={16} />
             </>
           ) : isUpcoming ? (
@@ -279,6 +280,8 @@ export const PPDBInfoPage = () => {
   const [trackNoPendaftaran, setTrackNoPendaftaran] = useState('');
   const [trackResult, setTrackResult] = useState<any>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [selectedJalur, setSelectedJalur] = useState<any>(null);
+  const [showDaftarUlangInfo, setShowDaftarUlangInfo] = useState(false);
 
   useEffect(() => {
     const fetchConfig = async () => {
@@ -298,7 +301,9 @@ export const PPDBInfoPage = () => {
     e.preventDefault();
     if (!trackNisn.trim() || !trackNoPendaftaran.trim()) return;
     try {
-      const data = await apiClient<any>(`/ppdb/status/${trackNisn.trim()}/${trackNoPendaftaran.trim()}`);
+      const data = await apiClient<any>(
+        `/ppdb/status/${encodeURIComponent(trackNisn.trim())}/${encodeURIComponent(trackNoPendaftaran.trim())}`
+      );
       setTrackResult(data);
       toast.success('Data pendaftaran ditemukan');
     } catch (err: any) {
@@ -449,7 +454,7 @@ export const PPDBInfoPage = () => {
           ) : jalurList.length > 0 ? (
             <div className={`grid gap-6 md:gap-8 ${jalurList.length === 1 ? 'max-w-md mx-auto' : 'grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto'}`}>
               {jalurList.map((jalur: any, index: number) => (
-                <JalurCard key={jalur.id} jalur={jalur} index={index} isVisible={jalurSection.isInView} />
+                <JalurCard key={jalur.id} jalur={jalur} index={index} isVisible={jalurSection.isInView} onOpenGuide={setSelectedJalur} />
               ))}
             </div>
           ) : (
@@ -521,7 +526,7 @@ export const PPDBInfoPage = () => {
                     onClick={() => setLightboxOpen(true)}
                   >
                     <img
-                      src={`${API_BASE_URL.replace('/api', '')}${config.brosurUrl}`}
+                      src={config.brosurUrl.startsWith('/') ? `${SERVER_BASE}${config.brosurUrl}` : config.brosurUrl}
                       alt="Brosur PMB 2026"
                       className="w-full h-auto object-contain transition-transform duration-500 group-hover:scale-105"
                     />
@@ -665,7 +670,7 @@ export const PPDBInfoPage = () => {
             <X size={20} />
           </button>
           <img
-            src={`${API_BASE_URL.replace('/api', '')}${config.brosurUrl}`}
+            src={config.brosurUrl.startsWith('/') ? `${SERVER_BASE}${config.brosurUrl}` : config.brosurUrl}
             alt="Brosur PMB 2026"
             className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -765,10 +770,10 @@ export const PPDBInfoPage = () => {
                     <div className="font-semibold text-emerald-700 text-sm">🎉 Selamat! Anda Diterima</div>
                     <div className="text-xs text-gray-500 mt-0.5 mb-3">Silakan lakukan registrasi ulang sesuai jadwal.</div>
                     <button
-                      onClick={() => { window.location.href = `${APP_URL}/ppdb/daftar-ulang?no=${encodeURIComponent(trackResult.noPendaftaran)}`; }}
+                      onClick={() => setShowDaftarUlangInfo(true)}
                       className="inline-flex flex-1 items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-all shadow-sm shadow-emerald-500/20 text-xs w-full sm:w-auto"
                     >
-                      Lanjutkan ke Daftar Ulang <ArrowRight size={14} />
+                      Lihat Panduan Daftar Ulang <ArrowRight size={14} />
                     </button>
                   </div>
                 )}
@@ -788,6 +793,98 @@ export const PPDBInfoPage = () => {
       </section>
 
       <FooterWithSettings />
+
+      {/* Modal Panduan Pendaftaran Jalur */}
+      {selectedJalur && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          onClick={() => setSelectedJalur(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setSelectedJalur(null)}
+              aria-label="Tutup panduan pendaftaran"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500"
+            >
+              <X size={16} />
+            </button>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">
+              Panduan Pendaftaran — Jalur {selectedJalur.namaJalur}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">{selectedJalur.deskripsi}</p>
+            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-xs text-emerald-900 space-y-2 mb-4">
+              <p className="font-semibold">Berkas & Ketentuan Pendaftaran:</p>
+              <p>Siapkan SKL/Ijazah, Kartu Keluarga, Akta Kelahiran, Pas Foto 3x4, dan dokumen pendukung lainnya sesuai persyaratan jalur.</p>
+              <p>Untuk pendaftaran langsung atau konfirmasi berkas, silakan hubungi Panitia PMB melalui kontak WhatsApp di halaman ini atau datang ke Sekretariat PMB MAN 2 Lombok Timur.</p>
+            </div>
+            {config?.kontakPanitia?.length > 0 && (
+              <div className="space-y-2 mb-4">
+                {config.kontakPanitia.map((k: any, idx: number) => (
+                  <a
+                    key={idx}
+                    href={`https://wa.me/${String(k.noHp || '').replace(/^0/, '62').replace(/\D/g, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-50 hover:bg-emerald-50 border border-gray-200 text-xs"
+                  >
+                    <span className="font-semibold text-gray-800">{k.nama}</span>
+                    <span className="text-emerald-700 font-bold">Chat WhatsApp</span>
+                  </a>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button
+                onClick={() => setSelectedJalur(null)}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Panduan Daftar Ulang */}
+      {showDaftarUlangInfo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          onClick={() => setShowDaftarUlangInfo(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowDaftarUlangInfo(false)}
+              aria-label="Tutup panduan daftar ulang"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500"
+            >
+              <X size={16} />
+            </button>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">Panduan Daftar Ulang</h3>
+            <p className="text-xs text-gray-600 leading-relaxed mb-4">
+              Selamat atas kelulusan Anda{trackResult?.noPendaftaran ? ` (No. ${trackResult.noPendaftaran})` : ''}.
+              Silakan bawa bukti kelulusan dan berkas asli (SKL/Ijazah, KK, Akta Kelahiran, Pas Foto) ke Sekretariat PMB MAN 2 Lombok Timur sesuai jadwal batas daftar ulang, atau hubungi Panitia PMB melalui kontak yang tersedia.
+            </p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowDaftarUlangInfo(false)}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Shimmer animation */}
       <style>{`

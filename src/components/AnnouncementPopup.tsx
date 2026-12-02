@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, ExternalLink, Megaphone } from 'lucide-react';
-import { apiClient, API_BASE_URL } from '../lib/api';
-import { resolveWebsiteOrAppUrl } from '../lib/config';
+import { fetchPublicHybrid, resolveAssetUrl } from '../lib/api';
+import { sanitizePublicUrl } from '../lib/config';
 import { useQuery } from '@tanstack/react-query';
-
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
 
 interface Announcement {
   id: string;
@@ -25,7 +23,7 @@ export const AnnouncementPopup: React.FC = () => {
 
   const { data: announcements = [] } = useQuery<Announcement[]>({
     queryKey: ['announcements', 'active-popup'],
-    queryFn: () => apiClient<Announcement[]>('/announcements/active'),
+    queryFn: () => fetchPublicHybrid<Announcement[]>('/announcements/active', '/announcements/active'),
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: 'always',
@@ -90,12 +88,9 @@ export const AnnouncementPopup: React.FC = () => {
 
   const current = announcements[currentIndex];
   const hasMultiple = announcements.length > 1;
-  const resolvedLinkUrl = current.linkUrl ? resolveWebsiteOrAppUrl(current.linkUrl) : '';
+  const resolvedLinkUrl = current.linkUrl ? sanitizePublicUrl(current.linkUrl) : '';
 
-  const resolveUrl = (url?: string) => {
-    if (!url) return '';
-    return url.startsWith('/') ? `${SERVER_BASE}${url}` : url;
-  };
+  const resolveUrl = (url?: string) => resolveAssetUrl(url);
 
   return (
     <div

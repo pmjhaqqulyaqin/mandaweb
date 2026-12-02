@@ -25,7 +25,7 @@ export const Footer = ({
   instagramUrl,
   youtubeUrl,
   relatedWebsites,
-  footerCreditText = 'Humas Mandalotim',
+  footerCreditText = 'Humas MAN 2 Lombok Timur',
 }: FooterProps) => {
   const defaultLinks = [
     { label: 'Perpustakaan Digital', url: '#' },
@@ -76,11 +76,20 @@ export const Footer = ({
               <LinkIcon className="w-4 h-4 text-emerald-600" /> Website Terkait
             </h3>
             <div className="flex flex-col items-center gap-1.5 w-full">
-              {websites.map((site, i) => (
-                <a key={i} href={site.url || '#'} target="_blank" rel="noopener noreferrer" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs text-center">
-                  {site.label}
-                </a>
-              ))}
+              {websites.map((site, i) => {
+                const hasUrl = Boolean(site.url && site.url !== '#');
+                return (
+                  <a
+                    key={i}
+                    href={hasUrl ? site.url : '#'}
+                    target={hasUrl ? '_blank' : undefined}
+                    rel={hasUrl ? 'noopener noreferrer' : undefined}
+                    className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs text-center"
+                  >
+                    {site.label}
+                  </a>
+                );
+              })}
             </div>
           </div>
 
@@ -117,7 +126,14 @@ export const Footer = ({
             {/* Social Media Icons */}
             <div className="flex gap-1.5 sm:gap-2 justify-center w-full pt-3 border-t border-gray-200 dark:border-gray-800 shrink-0">
               {socialLinks.map((s, i) => (
-                <a key={i} href={s.url || '#'} target="_blank" rel="noopener noreferrer" aria-label={s.name} className="p-1.5 sm:p-2 rounded-md border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-text-secondary hover:text-primary transition-colors">
+                <a
+                  key={i}
+                  href={s.url || '#'}
+                  target={s.url ? '_blank' : undefined}
+                  rel={s.url ? 'noopener noreferrer' : undefined}
+                  aria-label={s.name}
+                  className="p-1.5 sm:p-2 rounded-md border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-text-secondary hover:text-primary transition-colors"
+                >
                   {s.icon}
                 </a>
               ))}

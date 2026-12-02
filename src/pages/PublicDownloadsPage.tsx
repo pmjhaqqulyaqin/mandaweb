@@ -1,11 +1,9 @@
 import { useState, useMemo } from 'react';
 import { useDownloads, DownloadItem } from '../hooks/api/useDownloads';
-import { API_BASE_URL } from '../lib/api';
-import { APP_URL } from '../lib/config';
+import { ADMIN_API_BASE_URL, API_BASE_URL, SERVER_BASE } from '../lib/api';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
-
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
+import { Helmet } from 'react-helmet-async';
 
 function getFileIcon(fileType: string) {
   switch (fileType) {
@@ -82,7 +80,9 @@ export const PublicDownloadsPage = () => {
   }, [items, activeCategory, searchQuery]);
 
   const handleDownload = async (item: DownloadItem) => {
-    const url = `${API_BASE_URL}/downloads/${item.id}/file`;
+    const url = item.filePath?.startsWith('/admin-api/')
+      ? `${ADMIN_API_BASE_URL}/public/downloads/${encodeURIComponent(item.id)}/file`
+      : `${API_BASE_URL}/downloads/${encodeURIComponent(item.id)}/file`;
     const link = document.createElement('a');
     link.href = url;
     link.download = item.fileName;
@@ -92,7 +92,9 @@ export const PublicDownloadsPage = () => {
   };
 
   const handleCopyLink = async (item: DownloadItem) => {
-    const url = `${SERVER_BASE}${item.filePath}`;
+    const url = item.filePath?.startsWith('/admin-api/')
+      ? `${window.location.origin}${item.filePath}`
+      : `${SERVER_BASE}${item.filePath}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Link berhasil disalin!');
@@ -127,6 +129,16 @@ export const PublicDownloadsPage = () => {
 
   return (
     <main className="flex-1 w-full bg-[#F8FAFC] dark:bg-[#0a0a0a]">
+      <Helmet>
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+          rel="stylesheet"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap"
+          rel="stylesheet"
+        />
+      </Helmet>
       <section className="pt-8 pb-6 px-4 sm:px-8 max-w-7xl mx-auto">
         <h2
           className="text-2xl sm:text-3xl font-semibold text-gray-900 dark:text-white mb-1"
@@ -185,20 +197,20 @@ export const PublicDownloadsPage = () => {
                   Layanan Persuratan PTSP
                 </h4>
                 <p className="text-gray-300 text-sm mb-4 leading-relaxed">
-                  Butuh surat keterangan, legalisir ijazah, atau izin penelitian? Ajukan langsung lewat SALAM MANDA.
+                  Butuh surat keterangan, legalisir ijazah, atau izin penelitian? Lihat panduan dan cek status melalui SALAM MANDA.
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <a
-                    href={`${APP_URL}/services/izin-pembuatan-surat-keterangan`}
-                    className="bg-white text-gray-900 px-4 py-2 rounded-full text-xs font-mono font-medium hover:scale-105 transition-transform inline-block"
-                  >
-                    Ajukan di MANDAAP
-                  </a>
                   <Link
                     to="/page/layanan"
-                    className="border border-white/30 text-white px-4 py-2 rounded-full text-xs font-mono font-medium hover:bg-white/10 transition-colors inline-block"
+                    className="bg-white text-gray-900 px-4 py-2 rounded-full text-xs font-mono font-medium hover:scale-105 transition-transform inline-block"
                   >
                     Lihat Layanan
+                  </Link>
+                  <Link
+                    to="/page/layanan#tracking-section"
+                    className="border border-white/30 text-white px-4 py-2 rounded-full text-xs font-mono font-medium hover:bg-white/10 transition-colors inline-block"
+                  >
+                    Cek Status Ajuan
                   </Link>
                 </div>
               </div>
@@ -312,15 +324,6 @@ export const PublicDownloadsPage = () => {
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-100/40 blur-[120px] rounded-full" />
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-indigo-100/50 blur-[100px] rounded-full" />
       </div>
-
-      <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        rel="stylesheet"
-      />
-      <link
-        href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap"
-        rel="stylesheet"
-      />
     </main>
   );
 };

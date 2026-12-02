@@ -1,19 +1,16 @@
 import { Header } from '@/ui/components/Header';
 import { useSiteSettings } from '../hooks/api/useSettings';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../lib/api';
-import { APP_URL, resolveWebsiteOrAppUrl } from '../lib/config';
+import { resolveAssetUrl } from '../lib/api';
+import { sanitizePublicUrl } from '../lib/config';
 import { useMenus } from '../hooks/api/useMenus';
 
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
-
-/** Header pre-wired with public settings and MANDAAP app URL links */
+/** Header pre-wired with public settings and standalone website navigation */
 export const HeaderWithSettings = () => {
   const { get, isLoading: settingsLoading } = useSiteSettings();
   const { queryAll: queryAllMenus } = useMenus();
   const navigate = useNavigate();
-  const logoUrl = get('logo_url');
-  const resolvedLogo = logoUrl ? (logoUrl.startsWith('/') ? `${SERVER_BASE}${logoUrl}` : logoUrl) : undefined;
+  const resolvedLogo = resolveAssetUrl(get('logo_url')) || undefined;
   const fullAddress = [get('address'), get('district_city')].filter(Boolean).join(', ') || undefined;
   const menus = queryAllMenus.data || [];
 
@@ -62,9 +59,9 @@ export const HeaderWithSettings = () => {
       dynamicMenus={dynamicMenuTree}
       mapUrl={mapUrl}
       isLoading={settingsLoading || queryAllMenus.isLoading}
-      loginUrl={`${APP_URL}/login`}
-      loginLabel="MANDAAP"
-      resolveMenuUrl={resolveWebsiteOrAppUrl}
+      loginUrl="/login"
+      loginLabel="Login Admin"
+      resolveMenuUrl={sanitizePublicUrl}
     />
   );
 };

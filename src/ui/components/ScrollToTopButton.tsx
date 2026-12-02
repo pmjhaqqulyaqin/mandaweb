@@ -8,6 +8,23 @@ import { useState, useEffect, useCallback } from 'react';
 export function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
   const [isHiddenByModal, setIsHiddenByModal] = useState(false);
+  const [isHiddenByAdminRoute, setIsHiddenByAdminRoute] = useState(false);
+
+  useEffect(() => {
+    const checkPath = () => {
+      const p = window.location.pathname;
+      setIsHiddenByAdminRoute(
+        p.startsWith('/dashboard') || p.startsWith('/login') || p.startsWith('/setup-admin')
+      );
+    };
+    checkPath();
+    window.addEventListener('popstate', checkPath);
+    const interval = setInterval(checkPath, 400);
+    return () => {
+      window.removeEventListener('popstate', checkPath);
+      clearInterval(interval);
+    };
+  }, []);
 
   // Show button when user scrolls down past 300px
   useEffect(() => {
@@ -34,8 +51,8 @@ export function ScrollToTopButton() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // Don't render when modal/popup is active
-  if (isHiddenByModal) return null;
+  // Don't render when modal/popup or admin route is active
+  if (isHiddenByModal || isHiddenByAdminRoute) return null;
 
   return (
     <button

@@ -1,0 +1,9 @@
+*.sqlite*
+*.db*
+SETUP_TOKEN.txt
+sessions/*
+uploads/*
+logs/*
+!.htaccess
+!index.php
+!.gitignore

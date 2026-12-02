@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../../lib/api';
+import { fetchPublicHybrid } from '../../lib/api';
 
 export interface DownloadItem {
   id: string;
@@ -20,7 +20,7 @@ export interface DownloadItem {
 export function useDownloads() {
   const queryPublic = useQuery<DownloadItem[]>({
     queryKey: ['downloads', 'public'],
-    queryFn: () => apiClient('/downloads'),
+    queryFn: () => fetchPublicHybrid<DownloadItem[]>('/downloads', '/downloads'),
   });
 
   return { queryPublic };

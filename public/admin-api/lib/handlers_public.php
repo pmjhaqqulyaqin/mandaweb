@@ -1,0 +1,190 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('MANDAWEB_APP')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function mw_handle_public(string $method, string $subPath): void
+{
+    $pdo = mw_db();
+
+    if ($method === 'GET' && str_starts_with($subPath, '/public/media/')) {
+        $file = substr($subPath, strlen('/public/media/'));
+        mw_serve_stored_file($file);
+    }
+
+    if ($method === 'GET' && preg_match('#^/public/downloads/([^/]+)/file$#', $subPath, $m)) {
+        $id = $m[1];
+        $stmt = $pdo->prepare('SELECT id, file_name, stored_name, is_published FROM site_downloads WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if (!$row || (int)$row['is_published'] !== 1) {
+            mw_error('Dokumen tidak ditemukan.', 404);
+        }
+        $pdo->prepare('UPDATE site_downloads SET download_count = download_count + 1 WHERE id = ?')->execute([$id]);
+        mw_serve_stored_file((string)$row['stored_name'], (string)$row['file_name']);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/settings') {
+        $rows = $pdo->query('SELECT setting_key AS key, setting_value AS value, setting_group AS "group", updated_at AS updatedAt FROM site_settings')->fetchAll();
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/menus') {
+        $rows = $pdo->query(
+            'SELECT id, label, url, icon, parent_id AS parentId, sort_order AS "order", is_active AS isActive
+             FROM site_menus ORDER BY sort_order ASC, created_at ASC'
+        )->fetchAll();
+        foreach ($rows as &$r) {
+            $r['isActive'] = (int)$r['isActive'] === 1;
+            $r['order'] = (int)$r['order'];
+        }
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/news') {
+        $rows = $pdo->query(
+            "SELECT id, title, excerpt, content, category, author, image_url AS imageUrl, status, publish_date AS publishDate
+             FROM site_news WHERE status = 'Published' ORDER BY publish_date DESC"
+        )->fetchAll();
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/news/summary') {
+        $limit = max(1, min(20, (int)($_GET['limit'] ?? 6)));
+        $stmt = $pdo->prepare(
+            "SELECT id, title, excerpt, image_url AS imageUrl, category, publish_date AS publishDate
+             FROM site_news WHERE status = 'Published' ORDER BY publish_date DESC LIMIT ?"
+        );
+        $stmt->execute([$limit]);
+        $rows = $stmt->fetchAll();
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/gallery') {
+        $limit = isset($_GET['limit']) ? max(1, min(60, (int)$_GET['limit'])) : 60;
+        $stmt = $pdo->prepare(
+            'SELECT id, title, description, url, category, created_at AS createdAt FROM site_gallery ORDER BY created_at DESC LIMIT ?'
+        );
+        $stmt->execute([$limit]);
+        $rows = $stmt->fetchAll();
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && preg_match('#^/public/pages/slug/([^/]+)$#', $subPath, $m)) {
+        $slug = strtolower(trim(urldecode($m[1])));
+        $stmt = $pdo->prepare(
+            "SELECT id, slug, title, meta_description AS metaDescription, cover_image AS coverImage, content, status, updated_at AS updatedAt
+             FROM site_pages WHERE slug = ? AND status = 'Published' LIMIT 1"
+        );
+        $stmt->execute([$slug]);
+        $page = $stmt->fetch();
+        mw_json([
+            'source' => $page ? 'standalone' : 'empty',
+            'data' => $page ?: null,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/announcements/active') {
+        $rows = $pdo->query(
+            'SELECT id, title, description, type, image_url AS imageUrl, link_url AS linkUrl, link_label AS linkLabel
+             FROM site_announcements WHERE is_active = 1 ORDER BY created_at DESC'
+        )->fetchAll();
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/downloads') {
+        $rows = $pdo->query(
+            'SELECT id, title, description, file_name AS fileName, file_path AS filePath, file_size AS fileSize,
+                    file_type AS fileType, category, download_count AS downloadCount, is_published AS isPublished,
+                    uploaded_by AS uploadedBy, created_at AS createdAt, updated_at AS updatedAt
+             FROM site_downloads WHERE is_published = 1 ORDER BY created_at DESC'
+        )->fetchAll();
+        foreach ($rows as &$r) {
+            $r['fileSize'] = (int)$r['fileSize'];
+            $r['downloadCount'] = (int)$r['downloadCount'];
+            $r['isPublished'] = (int)$r['isPublished'] === 1;
+        }
+        mw_json([
+            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/stats') {
+        $stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ('stat_total_siswa','stat_total_gtk','stat_total_rombel','stat_total_berita')");
+        $map = [];
+        foreach ($stmt->fetchAll() as $row) {
+            if ($row['setting_value'] !== null && $row['setting_value'] !== '') {
+                $map[$row['setting_key']] = (int)$row['setting_value'];
+            }
+        }
+        if (empty($map)) {
+            mw_json(['source' => 'empty', 'data' => null]);
+        }
+        $newsCount = (int)$pdo->query("SELECT COUNT(*) FROM site_news WHERE status = 'Published'")->fetchColumn();
+        mw_json([
+            'source' => 'standalone',
+            'data' => [
+                'totalSiswa' => $map['stat_total_siswa'] ?? 0,
+                'totalGTK' => $map['stat_total_gtk'] ?? 0,
+                'totalRombel' => $map['stat_total_rombel'] ?? 0,
+                'totalBerita' => $map['stat_total_berita'] ?? $newsCount,
+            ],
+        ]);
+    }
+
+    if ($method === 'POST' && $subPath === '/public/contacts') {
+        $ip = mw_client_ip();
+        mw_rate_limit_check('public_contact', $ip);
+
+        $body = mw_read_json_body();
+        // Honeypot field to block naive bots silently
+        if (!empty($body['website'])) {
+            mw_json(['message' => 'Pesan diterima.'], 201);
+        }
+
+        $name = mw_clean_text($body['name'] ?? '', 100);
+        $email = mw_validate_email((string)($body['email'] ?? ''));
+        $subject = mw_clean_text($body['subject'] ?? 'Pesan dari Website', 160);
+        $message = mw_clean_text($body['message'] ?? '', 2500);
+
+        if ($name === '' || $message === '') {
+            mw_error('Nama, email, dan pesan wajib diisi.', 422);
+        }
+
+        mw_rate_limit_record_failure('public_contact', $ip, 10);
+
+        $now = mw_now_iso();
+        $id = mw_uuid_v4();
+        $stmt = $pdo->prepare(
+            'INSERT INTO contact_messages (id, name, email, subject, message, status, ip_address, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([$id, $name, $email, $subject ?: 'Pesan dari Website', $message, 'unread', $ip, $now, $now]);
+
+        mw_json(['id' => $id, 'message' => 'Pesan berhasil dikirim.'], 201);
+    }
+
+    mw_error('Endpoint publik tidak ditemukan.', 404);
+}

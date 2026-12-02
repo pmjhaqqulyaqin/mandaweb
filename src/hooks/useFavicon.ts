@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { useSiteSettings } from './api/useSettings';
-import { API_BASE_URL } from '../lib/api';
-
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
+import { SERVER_BASE } from '../lib/api';
 
 export const useFavicon = () => {
   const { get, isLoading } = useSiteSettings();

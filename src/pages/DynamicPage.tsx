@@ -1,4 +1,4 @@
-import { useParams as useRouterParams, Navigate as RouterNavigate } from 'react-router-dom';
+import { useParams as useRouterParams, Navigate as RouterNavigate, Link } from 'react-router-dom';
 import { usePages } from '../hooks/api/usePages';
 import { 
   HeroSection, 
@@ -11,6 +11,7 @@ import {
 } from '@/ui';
 import { HeaderWithSettings } from '../components/HeaderWithSettings';
 import { FooterWithSettings } from '../components/FooterWithSettings';
+import { SEO } from '../components/SEO';
 import { useNews } from '../hooks/api/useNews';
 import { useGallery } from '../hooks/api/useGallery';
 import { useSiteSettings } from '../hooks/api/useSettings';
@@ -18,8 +19,7 @@ import { contactsService } from '../lib/services/contacts';
 import { PublicDownloadsPage } from './PublicDownloadsPage';
 import { LayananPage } from './layanan/LayananPage';
 import SafeHtml from '../components/SafeHtml';
-import { APP_URL } from '../lib/config';
-import { useEffect } from 'react';
+import { isSafeHttpUrl } from '../lib/config';
 
 interface LayoutSection {
   type: 'Hero' | 'Features' | 'Gallery' | 'News' | 'Stats' | 'QuickLinks' | 'Contact' | 'HTML';
@@ -37,15 +37,11 @@ export const DynamicPage = () => {
 
   // ── Special slugs ──
 
-  // cetak-kartu-pelajar → redirect to APP (Decision A.4 Option A)
-  if (slug === 'cetak-kartu-pelajar') {
-    return <ExternalRedirect to={`${APP_URL}/page/cetak-kartu-pelajar`} />;
-  }
-
-  // unduhan → PublicDownloadsPage (Decision A.3 Option A — stays on website)
+  // unduhan → PublicDownloadsPage (stays on website)
   if (slug === 'unduhan') {
     return (
       <div className="min-h-screen bg-white flex flex-col">
+        <SEO title="Pusat Unduhan" description="Akses dokumen resmi, formulir, pedoman akademik, dan berkas publikasi resmi MAN 2 Lombok Timur." />
         <HeaderWithSettings />
         <PublicDownloadsPage />
         <FooterWithSettings />
@@ -53,10 +49,11 @@ export const DynamicPage = () => {
     );
   }
 
-  // layanan → LayananPage (overview stays on website, forms redirect to APP)
+  // layanan → LayananPage (stays on website)
   if (slug === 'layanan') {
     return (
       <div className="min-h-screen bg-white flex flex-col">
+        <SEO title="Layanan Publik (SALAM MANDA)" description="Sistem Aplikasi Layanan Satu Pintu MAN 2 Lombok Timur." />
         <HeaderWithSettings />
         <LayananPage />
         <FooterWithSettings />
@@ -70,10 +67,12 @@ export const DynamicPage = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-white flex flex-col">
+        <SEO title="Memuat Halaman" />
         <HeaderWithSettings />
         <div className="flex-1 flex items-center justify-center">
           <p className="text-gray-500 animate-pulse">Memuat halaman...</p>
         </div>
+        <FooterWithSettings />
       </div>
     );
   }
@@ -81,16 +80,18 @@ export const DynamicPage = () => {
   if (error || !page || page.status !== 'Published') {
     return (
       <div className="min-h-screen bg-white flex flex-col">
+        <SEO title="Halaman Tidak Ditemukan" />
         <HeaderWithSettings />
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
           <h1 className="text-6xl font-black text-gray-200 mb-4">404</h1>
           <p className="text-xl text-gray-600 mb-8 max-w-md">
             Halaman yang Anda cari tidak tersedia atau belum dipublikasikan oleh admin.
           </p>
-          <a href="/" className="px-8 py-3 bg-emerald-600 text-white font-semibold rounded-full hover:bg-emerald-700 transition-all shadow-lg hover:shadow-emerald-500/20 active:scale-95">
+          <Link to="/" className="px-8 py-3 bg-emerald-600 text-white font-semibold rounded-full hover:bg-emerald-700 transition-all shadow-lg hover:shadow-emerald-500/20 active:scale-95">
             Kembali ke Beranda
-          </a>
+          </Link>
         </div>
+        <FooterWithSettings />
       </div>
     );
   }
@@ -105,15 +106,20 @@ export const DynamicPage = () => {
     console.error('Failed to parse page layout JSON:', e);
   }
 
+  const safeCoverImage =
+    page.coverImage && (page.coverImage.startsWith('/') || isSafeHttpUrl(page.coverImage))
+      ? page.coverImage
+      : '';
+
   // Default rendering if no layout is defined
   const renderDefaultContent = () => (
     <main className="flex-1 w-full bg-white">
       {/* HERO BANNER */}
-      {page.coverImage ? (
+      {safeCoverImage ? (
         <div className="relative w-full h-[200px] md:h-[300px] overflow-hidden flex items-center justify-center">
           <div 
             className="absolute inset-0 bg-cover bg-center z-0 transition-transform duration-700 hover:scale-105"
-            style={{ backgroundImage: `url(${page.coverImage})` }}
+            style={{ backgroundImage: `url("${safeCoverImage.replace(/"/g, '')}")` }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
           <div className="relative z-20 text-center px-4 max-w-4xl mx-auto mt-8">
@@ -204,27 +210,10 @@ export const DynamicPage = () => {
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
+      <SEO title={page.title} description={page.metaDescription || undefined} imageUrl={safeCoverImage || undefined} />
       <HeaderWithSettings />
       {layout.length > 0 ? renderLayout() : renderDefaultContent()}
       <FooterWithSettings />
     </div>
   );
 };
-
-// ============================================================
-// ExternalRedirect — navigates to an external URL via effect
-// ============================================================
-function ExternalRedirect({ to }: { to: string }) {
-  useEffect(() => {
-    window.location.href = to;
-  }, [to]);
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-gray-500 text-sm">Mengalihkan ke aplikasi MANDAAP...</p>
-      </div>
-    </div>
-  );
-}

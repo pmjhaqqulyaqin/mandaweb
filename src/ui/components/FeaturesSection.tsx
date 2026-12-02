@@ -57,7 +57,7 @@ export const FeaturesSection = () => {
             Everything you need to run your school
           </p>
           <p className="mt-6 text-lg leading-8 text-text-secondary">
-            Mandalotim provides a comprehensive suite of tools designed to streamline communication, administration, and learning experiences.
+            MAN 2 Lombok Timur menyediakan layanan informasi publik, berita madrasah, galeri kegiatan, dan dokumentasi resmi secara terpadu.
           </p>
         </div>
         

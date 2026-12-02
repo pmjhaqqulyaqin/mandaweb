@@ -11,8 +11,7 @@ const QuickLinksSection = React.lazy(() => import('@/ui/components/QuickLinksSec
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { newsService } from '../lib/services/news';
-import { apiClient, API_BASE_URL } from '../lib/api';
-import { APP_URL } from '../lib/config';
+import { fetchPublicHybrid, resolveAssetUrl } from '../lib/api';
 import { useSiteSettings } from '../hooks/api/useSettings';
 import { contactsService } from '../lib/services/contacts';
 import { FooterWithSettings } from '../components/FooterWithSettings';
@@ -20,8 +19,6 @@ import { HeaderWithSettings } from '../components/HeaderWithSettings';
 import { SEO } from '../components/SEO';
 import { PPDBPopupModal } from './ppdb/components/PPDBPopupModal';
 import { AnnouncementPopup } from '../components/AnnouncementPopup';
-
-const SERVER_BASE = API_BASE_URL.replace(/\/api$/, '');
 
 export const LandingPage = () => {
   const navigate = useNavigate();
@@ -35,13 +32,13 @@ export const LandingPage = () => {
 
   const { data: galleryData = [] } = useQuery({
     queryKey: ['gallery', 'landing'],
-    queryFn: () => apiClient<any[]>('/gallery?limit=6'),
+    queryFn: () => fetchPublicHybrid<any[]>('/gallery?limit=6', '/gallery?limit=6'),
   });
 
   // Public stats for QuickLinksSection
   const { data: publicStats } = useQuery({
     queryKey: ['analytics', 'public-stats'],
-    queryFn: () => apiClient<{ totalSiswa: number; totalGTK: number; totalBerita: number; totalRombel: number }>('/analytics/public-stats'),
+    queryFn: () => fetchPublicHybrid<{ totalSiswa: number; totalGTK: number; totalBerita: number; totalRombel: number }>('/stats', '/analytics/public-stats'),
   });
 
   const statsItems = publicStats ? [
@@ -72,8 +69,7 @@ export const LandingPage = () => {
   const fullAddress = [get('address'), get('district_city')].filter(Boolean).join(', ') || undefined;
 
   // Build logo URL
-  const logoRaw = get('logo_url');
-  const resolvedLogo = logoRaw ? (logoRaw.startsWith('/') ? `${SERVER_BASE}${logoRaw}` : logoRaw) : undefined;
+  const resolvedLogo = resolveAssetUrl(get('logo_url')) || undefined;
 
   // Social links for Gallery
   const socialLinks = {
@@ -93,7 +89,7 @@ export const LandingPage = () => {
     get('hero_image_3'),
     get('hero_image_4'),
   ].filter(Boolean) as string[];
-  const resolvedHeroImages = rawHeroImages.map(img => img.startsWith('/') ? `${SERVER_BASE}${img}` : img);
+  const resolvedHeroImages = rawHeroImages.map(img => resolveAssetUrl(img));
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -114,7 +110,6 @@ export const LandingPage = () => {
           <QuickLinksSection
             stats={statsItems}
             onNavigate={(path) => navigate(path)}
-            appUrl={APP_URL}
           />
           <GallerySection items={galleryItems} socialLinks={socialLinks} />
           <ContactSection

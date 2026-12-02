@@ -12,9 +12,11 @@ import {
   ChevronDown,
   CheckCircle,
   ArrowRight,
+  X,
+  Phone,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { APP_URL } from '../../lib/config';
+import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../lib/api';
 
 // ============================================================
@@ -149,16 +151,18 @@ const useInView = (options?: IntersectionObserverInit) => {
 };
 
 // ============================================================
-// ServiceCard Component — redirects to APP for form submission
+// ServiceCard Component — opens detail modal on public website
 // ============================================================
 const ServiceCard = ({
   card,
   index,
   isVisible,
+  onSelect,
 }: {
   card: typeof SERVICE_CARDS[0];
   index: number;
   isVisible: boolean;
+  onSelect: (card: typeof SERVICE_CARDS[0]) => void;
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -181,8 +185,7 @@ const ServiceCard = ({
   }, []);
 
   const handleClick = () => {
-    // Redirect to MANDAAP app for form submission (Decision A.2 Option B)
-    window.location.href = `${APP_URL}/services/${card.slug}`;
+    onSelect(card);
   };
 
   return (
@@ -259,7 +262,7 @@ const ServiceCard = ({
 
         {/* Arrow indicator */}
         <div className="mt-4 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-x-0 group-hover:translate-x-1">
-          <span className={`text-xs font-semibold ${card.textColor}`}>Ajukan</span>
+          <span className={`text-xs font-semibold ${card.textColor}`}>Lihat Panduan</span>
           <ArrowRight className={`w-3.5 h-3.5 ${card.textColor}`} />
         </div>
       </div>
@@ -312,12 +315,13 @@ export const LayananPage = () => {
   // Tracking state
   const [trackInput, setTrackInput] = useState('');
   const [trackResult, setTrackResult] = useState<any>(null);
+  const [selectedService, setSelectedService] = useState<typeof SERVICE_CARDS[0] | null>(null);
 
   const handleTrackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackInput.trim()) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/ptsp/track/${trackInput.trim()}`);
+      const res = await fetch(`${API_BASE_URL}/ptsp/track/${encodeURIComponent(trackInput.trim())}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.message);
       setTrackResult(json.data);
@@ -458,6 +462,7 @@ export const LayananPage = () => {
                 card={card}
                 index={index}
                 isVisible={servicesSection.isInView}
+                onSelect={setSelectedService}
               />
             ))}
           </div>
@@ -581,7 +586,7 @@ export const LayananPage = () => {
                   <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_0_4px_white]" />
                   <div className="font-semibold text-gray-800">Ajuan Diterima</div>
                   <div className="text-sm text-gray-500 mt-1">
-                    Sistem Mandaapp telah menampung berkas pengajuan Anda.
+                    Sistem Pelayanan Terpadu Madrasah telah mencatat berkas pengajuan Anda.
                   </div>
                   <div className="text-xs text-gray-400 mt-1">
                     {new Date(trackResult.createdAt).toLocaleString('id-ID')}
@@ -642,6 +647,64 @@ export const LayananPage = () => {
           )}
         </div>
       </section>
+
+      {/* Service Info Modal */}
+      {selectedService && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          onClick={() => setSelectedService(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="service-modal-title"
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setSelectedService(null)}
+              aria-label="Tutup detail layanan"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500"
+            >
+              <X size={16} />
+            </button>
+            <div className={`w-12 h-12 rounded-xl ${selectedService.bgLight} flex items-center justify-center mb-4`}>
+              <selectedService.icon className={`w-6 h-6 ${selectedService.textColor}`} />
+            </div>
+            <h3 id="service-modal-title" className="text-xl font-bold text-gray-900 mb-2">
+              {selectedService.name}
+            </h3>
+            <p className="text-sm text-gray-600 leading-relaxed mb-4">
+              {selectedService.description}
+            </p>
+            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-xs text-emerald-900 space-y-2 mb-5">
+              <p className="font-semibold">Prosedur Pengajuan Layanan (PTSP):</p>
+              <p>1. Siapkan dokumen pendukung (identitas pemohon / surat pengantar / berkas terkait).</p>
+              <p>2. Ajukan permohonan melalui loket Tata Usaha MAN 2 Lombok Timur atau kirim pesan pada form kontak website.</p>
+              <p>3. Gunakan Nomor Resi untuk memantau progres pengajuan di bagian Cek Status Ajuan.</p>
+            </div>
+            <div className="flex flex-wrap gap-2 justify-end">
+              <button
+                onClick={() => {
+                  setSelectedService(null);
+                  scrollTo('tracking-section');
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                Cek Status Resi
+              </button>
+              <Link
+                to="/#contact"
+                onClick={() => setSelectedService(null)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                <Phone size={14} />
+                Hubungi Tata Usaha
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Shimmer animation keyframes */}
       <style>{`

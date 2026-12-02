@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, GraduationCap, ArrowRight, Info, Clock } from 'lucide-react';
 
-import { apiClient } from '../../../lib/api';
+import { fetchPublicHybrid } from '../../../lib/api';
 
 interface PPDBPopupModalProps {
   onClose?: () => void;
@@ -83,7 +83,7 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
   useEffect(() => {
     const checkConfig = async () => {
       try {
-        const config = await apiClient<any>('/ppdb/config');
+        const config = await fetchPublicHybrid<any>('/ppdb', '/ppdb/config');
         if (config && config.isActive && config.jalur && config.jalur.length > 0) {
           const now = new Date();
           let shouldShow = false;

@@ -305,7 +305,13 @@ const FAQItem = ({ item }: { item: typeof FAQ_ITEMS[0] }) => {
 // ============================================================
 // Main LayananPage Component
 // ============================================================
-export const LayananPage = () => {
+const SLUG_ALIASES: Record<string, string> = {
+  'izin-legalisir-online': 'legalisir-online',
+  'permohonan-izin-siswa': 'izin-siswa',
+  'layanan-pengaduan-masyarakat': 'layanan-pengaduan',
+};
+
+export const LayananPage = ({ initialServiceSlug }: { initialServiceSlug?: string }) => {
 
   // Intersection observers for sections
   const heroSection = useInView();
@@ -315,7 +321,18 @@ export const LayananPage = () => {
   // Tracking state
   const [trackInput, setTrackInput] = useState('');
   const [trackResult, setTrackResult] = useState<any>(null);
-  const [selectedService, setSelectedService] = useState<typeof SERVICE_CARDS[0] | null>(null);
+  const [selectedService, setSelectedService] = useState<typeof SERVICE_CARDS[0] | null>(() => {
+    if (!initialServiceSlug) return null;
+    const normalized = SLUG_ALIASES[initialServiceSlug] || initialServiceSlug;
+    return SERVICE_CARDS.find((c) => c.slug === normalized) || null;
+  });
+
+  useEffect(() => {
+    if (!initialServiceSlug) return;
+    const normalized = SLUG_ALIASES[initialServiceSlug] || initialServiceSlug;
+    const matched = SERVICE_CARDS.find((c) => c.slug === normalized) || null;
+    if (matched) setSelectedService(matched);
+  }, [initialServiceSlug]);
 
   const handleTrackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

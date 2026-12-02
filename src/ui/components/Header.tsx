@@ -115,12 +115,13 @@ export const Header = ({
   const renderIcon = (iconStr?: string) => {
     if (!iconStr) return null;
     
-    // If it's a URL or path, render it as an image
+    // If it's a URL or path, render it as an image with graceful fallback on 404
     if (iconStr.startsWith('http') || iconStr.startsWith('/')) {
       return (
         <img 
           src={resolveUrl(iconStr)} 
-          alt="Menu Ikon" 
+          alt="" 
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
           style={{ width: '16px', height: '16px', objectFit: 'contain' }} 
         />
       );

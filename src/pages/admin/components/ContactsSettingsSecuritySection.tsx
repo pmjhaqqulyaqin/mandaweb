@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Trash2, CheckCircle, Archive, Save, KeyRound, UserPlus, Shield, Lock } from 'lucide-react';
+import { Trash2, CheckCircle, Archive, Save, KeyRound, UserPlus, Shield, Lock, Upload, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminAuthApi, adminDashboardApi } from '../../../lib/adminApi';
 import { useAdminAuth } from '../AdminAuthContext';
@@ -93,6 +93,7 @@ export const ContactsSectionAdmin: React.FC = () => {
 
 export const SettingsSectionAdmin: React.FC = () => {
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [relatedSites, setRelatedSites] = useState<{ label: string; url: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -105,6 +106,12 @@ export const SettingsSectionAdmin: React.FC = () => {
           if (r.value !== null && r.value !== undefined) map[r.key] = String(r.value);
         });
         setSettings(map);
+        try {
+          const parsed = map.related_websites ? JSON.parse(map.related_websites) : [];
+          setRelatedSites(Array.isArray(parsed) ? parsed : []);
+        } catch {
+          setRelatedSites([]);
+        }
       })
       .catch((e) => toast.error(e.message || 'Gagal memuat pengaturan'))
       .finally(() => setLoading(false));
@@ -114,11 +121,27 @@ export const SettingsSectionAdmin: React.FC = () => {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleImageUpload = async (key: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const res = await adminDashboardApi.uploadFile(file, 'image');
+      updateField(key, res.publicUrl);
+      toast.success('Gambar berhasil diunggah');
+    } catch (err: any) {
+      toast.error(err.message || 'Gagal mengunggah gambar');
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await adminDashboardApi.saveSettings(settings);
+      const payload: Record<string, string> = {
+        ...settings,
+        related_websites: JSON.stringify(relatedSites.filter((s) => s.label.trim() && s.url.trim())),
+      };
+      await adminDashboardApi.saveSettings(payload);
       toast.success('Pengaturan website berhasil disimpan');
     } catch (e: any) {
       toast.error(e.message || 'Gagal menyimpan pengaturan');
@@ -132,11 +155,11 @@ export const SettingsSectionAdmin: React.FC = () => {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-5">
-      <div className="flex items-center justify-between">
+    <form onSubmit={handleSave} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-heading font-bold text-gray-900">Pengaturan Identitas & Tampilan Website</h2>
-          <p className="text-xs text-gray-500">Perubahan akan langsung digunakan pada website publik secara mandiri.</p>
+          <p className="text-xs text-gray-500">Seluruh identitas, slider hero, peta, website terkait, statistik, dan maintenance mode.</p>
         </div>
         <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50">
           <Save className="w-4 h-4" />
@@ -144,32 +167,178 @@ export const SettingsSectionAdmin: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[
-          ['school_name', 'Nama Madrasah', 'MAN 2 Lombok Timur'],
-          ['email', 'Email Resmi', 'info@mandualotim.sch.id'],
-          ['phone', 'Telepon', '0376-xxxxx'],
-          ['address', 'Alamat', 'Wanasaba, Lombok Timur'],
-          ['district_city', 'Kecamatan / Kabupaten', 'Lombok Timur, NTB'],
-          ['logo_url', 'URL Logo Madrasah', '/pwa-icon-192x192.png'],
-          ['facebook_url', 'URL Facebook', 'https://facebook.com/...'],
-          ['instagram_url', 'URL Instagram', 'https://instagram.com/...'],
-          ['youtube_url', 'URL YouTube', 'https://youtube.com/...'],
-          ['footer_credit_text', 'Teks Kredit Footer', 'Humas MAN 2 Lombok Timur'],
-        ].map(([key, label, ph]) => (
-          <div key={key}>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{label}</label>
+      {/* Identitas Madrasah */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+        <h3 className="text-sm font-heading font-bold text-gray-900">Identitas & Kontak Madrasah</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[
+            ['school_name', 'Nama Madrasah', 'MAN 2 LOMBOK TIMUR'],
+            ['school_subtitle', 'Slogan / Subtitle', 'Madrasah Hebat Berprestasi'],
+            ['email', 'Email Resmi', 'info@mandualotim.sch.id'],
+            ['phone', 'Telepon', '081805241858'],
+            ['whatsapp_number', 'Nomor WhatsApp', '081805241858'],
+            ['address', 'Alamat Jalan / Desa', 'Jl. Desa Beririjarak Kec. Wanasaba'],
+            ['district_city', 'Kabupaten / Kota', 'Lombok Timur'],
+            ['province', 'Provinsi', 'Nusa Tenggara Barat'],
+            ['postal_code', 'Kode Pos', '83651'],
+            ['npsn', 'NPSN', '50222603'],
+            ['nsm', 'NSM', '13031137982364'],
+            ['accreditation', 'Akreditasi', 'A'],
+            ['year_established', 'Tahun Berdiri', '2003'],
+            ['footer_credit_text', 'Teks Kredit Footer', 'Humas Mandualotim'],
+            ['meta_keywords', 'SEO Meta Keywords', 'MAN 2 Lombok Timur, MAN 2 Lotim'],
+          ].map(([key, label, ph]) => (
+            <div key={key}>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{label}</label>
+              <input
+                type="text"
+                value={settings[key] || ''}
+                placeholder={ph}
+                onChange={(e) => updateField(key, e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200"
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Logo & Favicon */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-gray-100">
+          {[
+            ['logo_url', 'Logo Madrasah (URL, Base64, atau Upload)'],
+            ['favicon_url', 'Favicon Browser (URL, Base64, atau Upload)'],
+          ].map(([key, label]) => (
+            <div key={key} className="space-y-2">
+              <label className="block text-xs font-semibold text-gray-700">{label}</label>
+              <div className="flex items-center gap-2">
+                {settings[key] && (
+                  <img src={settings[key]} alt={label} className="w-9 h-9 rounded-lg object-contain border border-gray-200 bg-gray-50 p-1 shrink-0" />
+                )}
+                <input
+                  type="text"
+                  value={settings[key] || ''}
+                  onChange={(e) => updateField(key, e.target.value)}
+                  placeholder="/admin-api/public/media/... atau data:image/..."
+                  className="flex-1 px-3 py-2 text-xs rounded-xl border border-gray-200 font-mono"
+                />
+                <label className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleImageUpload(key, e)} />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Hero Section & Slider Images */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+        <h3 className="text-sm font-heading font-bold text-gray-900">Tampilan Hero Beranda</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Mode Hero</label>
+            <select
+              value={settings['hero_animation_enabled'] || 'true'}
+              onChange={(e) => updateField('hero_animation_enabled', e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 bg-white"
+            >
+              <option value="true">Animasi Langit & Gedung Madrasah</option>
+              <option value="false">Slider Foto (Hero Images 1–4)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Durasi Pergantian Slider (detik)</label>
             <input
-              type="text"
-              value={settings[key] || ''}
-              placeholder={ph}
-              onChange={(e) => updateField(key, e.target.value)}
+              type="number"
+              value={settings['hero_slider_duration'] || '8'}
+              onChange={(e) => updateField('hero_slider_duration', e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200"
             />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {['hero_image_1', 'hero_image_2', 'hero_image_3', 'hero_image_4'].map((key, idx) => (
+            <div key={key} className="space-y-1.5">
+              <label className="block text-xs font-semibold text-gray-700">Foto Slider #{idx + 1}</label>
+              <div className="flex items-center gap-2">
+                {settings[key] && (
+                  <img src={settings[key]} alt={`Slider ${idx + 1}`} className="w-14 h-9 rounded-lg object-cover border border-gray-200 shrink-0" />
+                )}
+                <input
+                  type="text"
+                  value={settings[key] || ''}
+                  onChange={(e) => updateField(key, e.target.value)}
+                  className="flex-1 px-3 py-2 text-xs rounded-xl border border-gray-200 font-mono"
+                />
+                <label className="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleImageUpload(key, e)} />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Peta & Media Sosial */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+        <h3 className="text-sm font-heading font-bold text-gray-900">Peta Lokasi & Media Sosial</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Latitude</label>
+            <input type="text" value={settings['latitude'] || ''} onChange={(e) => updateField('latitude', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 font-mono" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Longitude</label>
+            <input type="text" value={settings['longitude'] || ''} onChange={(e) => updateField('longitude', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 font-mono" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Facebook URL</label>
+            <input type="text" value={settings['facebook_url'] || ''} onChange={(e) => updateField('facebook_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Instagram URL</label>
+            <input type="text" value={settings['instagram_url'] || ''} onChange={(e) => updateField('instagram_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">YouTube URL</label>
+            <input type="text" value={settings['youtube_url'] || ''} onChange={(e) => updateField('youtube_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">TikTok URL</label>
+            <input type="text" value={settings['tiktok_url'] || ''} onChange={(e) => updateField('tiktok_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-700 mb-1">URL Embed Google Maps</label>
+          <input type="text" value={settings['map_embed_url'] || ''} onChange={(e) => updateField('map_embed_url', e.target.value)} placeholder="https://www.google.com/maps/embed?..." className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 font-mono" />
+        </div>
+      </div>
+
+      {/* Website Terkait Footer */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-heading font-bold text-gray-900">Website Terkait (Footer)</h3>
+          <button
+            type="button"
+            onClick={() => setRelatedSites((p) => [...p, { label: '', url: 'https://' }])}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100"
+          >
+            <Plus className="w-3.5 h-3.5" /> Tambah Tautan
+          </button>
+        </div>
+        {relatedSites.map((s, idx) => (
+          <div key={idx} className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
+            <input type="text" placeholder="Label (mis. Perpustakaan Manda)" value={s.label} onChange={(e) => setRelatedSites((p) => p.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))} className="flex-1 px-3 py-2 text-xs rounded-xl border border-gray-200" />
+            <input type="text" placeholder="https://..." value={s.url} onChange={(e) => setRelatedSites((p) => p.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))} className="flex-1 px-3 py-2 text-xs rounded-xl border border-gray-200 font-mono" />
+            <button type="button" onClick={() => setRelatedSites((p) => p.filter((_, i) => i !== idx))} className="p-2 text-red-500 hover:bg-red-50 rounded-lg">
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
         ))}
       </div>
 
+      {/* Statistik & Maintenance */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
         <h3 className="text-sm font-heading font-bold text-gray-900">Statistik Beranda & Mode Maintenance</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -205,13 +374,15 @@ export const SettingsSectionAdmin: React.FC = () => {
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">Estimasi Pemeliharaan</label>
-            <input
-              type="text"
-              value={settings['maintenance_estimate'] || ''}
-              placeholder="± 30 menit"
-              onChange={(e) => updateField('maintenance_estimate', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200"
-            />
+            <input type="text" value={settings['maintenance_estimate'] || ''} placeholder="± 30 menit" onChange={(e) => updateField('maintenance_estimate', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Judul Maintenance</label>
+            <input type="text" value={settings['maintenance_title'] || ''} placeholder="SITUS SEDANG DALAM PEMELIHARAAN" onChange={(e) => updateField('maintenance_title', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Pesan Maintenance</label>
+            <input type="text" value={settings['maintenance_message'] || ''} onChange={(e) => updateField('maintenance_message', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
           </div>
         </div>
       </div>

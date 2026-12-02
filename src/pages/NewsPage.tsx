@@ -87,8 +87,13 @@ const FilterButton = ({ label, active, onClick }: { label: string; active: boole
   </button>
 );
 
+const getArticleImageUrl = (article: any) => {
+  if (article?.imageUrl) return article.imageUrl;
+  return getImageUrl(article?.content || '');
+};
+
 const FeaturedCard = ({ article, isLarge = false }: { article: any; isLarge?: boolean }) => {
-  const imgUrl = getImageUrl(article.content);
+  const imgUrl = getArticleImageUrl(article);
   const plainText = stripHtml(article.content);
   const catMode = CATEGORY_MAP[article.category as Category] || CATEGORY_MAP.General;
 
@@ -166,7 +171,7 @@ const NewsCard = ({ article, index, isVisible }: { article: any; index: number; 
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
 
-  const imgUrl = getImageUrl(article.content);
+  const imgUrl = getArticleImageUrl(article);
   const plainText = stripHtml(article.content);
   const catMode = CATEGORY_MAP[article.category as Category] || CATEGORY_MAP.General;
 

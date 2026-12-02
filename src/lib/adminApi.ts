@@ -1,4 +1,4 @@
-import { ADMIN_API_BASE_URL } from './api';
+import { ADMIN_API_BASE_URL, API_BASE_URL } from './api';
 
 export interface AdminUser {
   id: string;
@@ -175,6 +175,46 @@ export const adminDashboardApi = {
   getSettings: () => adminFetch<any[]>('/dashboard/settings'),
   saveSettings: (settings: Record<string, string>) =>
     adminFetch<any>('/dashboard/settings', { method: 'PUT', data: { settings } }),
+  // PPDB / PMB
+  getPpdb: () => adminFetch<any>('/dashboard/ppdb'),
+  savePpdb: (data: any) => adminFetch<any>('/dashboard/ppdb', { method: 'PUT', data }),
+  // Legacy public API sync
+  syncLegacyPublicData: async (overwrite = false) => {
+    const safeFetchJson = async (path: string, fallback: any) => {
+      try {
+        const r = await fetch(`${API_BASE_URL}${path}`);
+        if (!r.ok) return fallback;
+        return await r.json();
+      } catch {
+        return fallback;
+      }
+    };
+    const [settings, menus, news, gallery, downloads, announcements, stats, ppdb] = await Promise.all([
+      safeFetchJson('/settings/public', []),
+      safeFetchJson('/menus', []),
+      safeFetchJson('/news', []),
+      safeFetchJson('/gallery', []),
+      safeFetchJson('/downloads', []),
+      safeFetchJson('/announcements/active', []),
+      safeFetchJson('/analytics/public-stats', null),
+      safeFetchJson('/ppdb/config', null),
+    ]);
+
+    return adminFetch<{ message: string; imported: Record<string, number> }>('/dashboard/import-legacy', {
+      method: 'POST',
+      data: {
+        overwrite,
+        settings,
+        menus,
+        news,
+        gallery,
+        downloads,
+        announcements,
+        stats,
+        ppdb,
+      },
+    });
+  },
   // Admins & Audit Logs
   listAdmins: () => adminFetch<AdminUser[]>('/dashboard/admins'),
   createAdmin: (data: { username: string; email: string; fullName: string; role: 'admin' | 'superadmin'; password: string }) =>

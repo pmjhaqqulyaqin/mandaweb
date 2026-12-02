@@ -215,27 +215,40 @@ export const NewsSectionAdmin: React.FC = () => {
           <p className="p-8 text-center text-xs text-gray-400">Belum ada berita di CMS mandiri. Klik "Tulis Berita" untuk membuat artikel.</p>
         ) : (
           <div className="divide-y divide-gray-100">
-            {items.map((item) => (
-              <div key={item.id} className="p-4 flex items-center justify-between gap-4 hover:bg-gray-50/70">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === 'Published' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
-                      {item.status}
-                    </span>
-                    <span className="text-[11px] text-gray-400">{item.category} • {item.author}</span>
+            {items.map((item) => {
+              const imgMatch = (item.content || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+              const thumb = item.imageUrl || (imgMatch ? imgMatch[1] : '');
+              return (
+                <div key={item.id} className="p-4 flex items-center justify-between gap-4 hover:bg-gray-50/70">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {thumb ? (
+                      <img src={thumb} alt={item.title} className="w-12 h-12 rounded-xl object-cover bg-gray-100 shrink-0" />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs font-bold shrink-0">
+                        N
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === 'Published' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                          {item.status}
+                        </span>
+                        <span className="text-[11px] text-gray-400">{item.category} • {item.author}</span>
+                      </div>
+                      <h4 className="text-sm font-semibold text-gray-900 truncate">{item.title}</h4>
+                    </div>
                   </div>
-                  <h4 className="text-sm font-semibold text-gray-900 truncate">{item.title}</h4>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onClick={() => handleEdit(item)} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Edit berita">
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={() => handleDelete(item.id)} className="p-2 rounded-lg text-red-500 hover:bg-red-50" aria-label="Hapus berita">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onClick={() => handleEdit(item)} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Edit berita">
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button type="button" onClick={() => handleDelete(item.id)} className="p-2 rounded-lg text-red-500 hover:bg-red-50" aria-label="Hapus berita">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

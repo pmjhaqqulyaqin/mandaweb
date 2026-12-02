@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -8,6 +8,7 @@ import {
   Menu as MenuIcon,
   Megaphone,
   Download,
+  GraduationCap,
   Mail,
   Settings,
   ShieldCheck,
@@ -29,6 +30,7 @@ import {
   AnnouncementsSectionAdmin,
   DownloadsSectionAdmin,
 } from './components/MenusAnnouncementsDownloadsSection';
+import { PpdbSectionAdmin } from './components/PpdbSectionAdmin';
 import {
   ContactsSectionAdmin,
   SettingsSectionAdmin,
@@ -43,6 +45,7 @@ const NAV_ITEMS = [
   { id: 'menus', label: 'Menu Navigasi', icon: MenuIcon },
   { id: 'announcements', label: 'Pengumuman Popup', icon: Megaphone },
   { id: 'downloads', label: 'Pusat Unduhan', icon: Download },
+  { id: 'ppdb', label: 'Info PPDB / PMB', icon: GraduationCap },
   { id: 'contacts', label: 'Pesan Kontak', icon: Mail },
   { id: 'settings', label: 'Pengaturan Website', icon: Settings },
   { id: 'security', label: 'Admin & Keamanan', icon: ShieldCheck },
@@ -58,6 +61,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [overviewData, setOverviewData] = useState<any>(null);
+  const [syncing, setSyncing] = useState(false);
+  const autoSyncedRef = useRef(false);
 
   const schoolName = get('school_name') || 'MAN 2 Lombok Timur';
   const resolvedLogo = resolveAssetUrl(get('logo_url')) || '/pwa-icon-192x192.png';
@@ -66,12 +71,52 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       const data = await adminDashboardApi.getOverview();
       setOverviewData(data);
+      return data;
     } catch (e: any) {
       if (e?.status === 401) {
         navigate('/login', { replace: true });
       }
+      return null;
     }
   }, [navigate]);
+
+  const handleSyncLegacy = useCallback(
+    async (overwrite = false, silentEmpty = false) => {
+      setSyncing(true);
+      try {
+        const res = await adminDashboardApi.syncLegacyPublicData(overwrite);
+        const total = Object.values(res.imported || {}).reduce((acc, n) => acc + Number(n || 0), 0);
+        if (!silentEmpty || total > 0) {
+          toast.success(`Sinkronisasi selesai (${total} item data website dimuat ke dashboard).`);
+        }
+        await loadOverview();
+      } catch (e: any) {
+        if (!silentEmpty) {
+          toast.error(e?.message || 'Gagal menyinkronkan data publik.');
+        }
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [loadOverview]
+  );
+
+  useEffect(() => {
+    loadOverview().then((data) => {
+      const c = data?.counts;
+      if (
+        !autoSyncedRef.current &&
+        c &&
+        c.news === 0 &&
+        c.gallery === 0 &&
+        c.menus === 0 &&
+        (c.settings ?? 0) === 0
+      ) {
+        autoSyncedRef.current = true;
+        handleSyncLegacy(false, true);
+      }
+    });
+  }, [loadOverview, handleSyncLegacy]);
 
   useEffect(() => {
     if (activeTab === 'overview') {
@@ -88,7 +133,14 @@ export const AdminDashboardPage: React.FC = () => {
   const renderSection = () => {
     switch (activeTab) {
       case 'overview':
-        return <OverviewSection data={overviewData} onNavigateTab={(tab) => setActiveTab(tab as TabId)} />;
+        return (
+          <OverviewSection
+            data={overviewData}
+            syncing={syncing}
+            onSyncLegacy={(overwrite) => handleSyncLegacy(overwrite, false)}
+            onNavigateTab={(tab) => setActiveTab(tab as TabId)}
+          />
+        );
       case 'news':
         return <NewsSectionAdmin />;
       case 'gallery':
@@ -101,6 +153,8 @@ export const AdminDashboardPage: React.FC = () => {
         return <AnnouncementsSectionAdmin />;
       case 'downloads':
         return <DownloadsSectionAdmin />;
+      case 'ppdb':
+        return <PpdbSectionAdmin />;
       case 'contacts':
         return <ContactsSectionAdmin />;
       case 'settings':
@@ -170,12 +224,10 @@ export const AdminDashboardPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 flex">
       <SEO title="Dashboard Admin Website" noIndex={true} />
 
-      {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
@@ -193,7 +245,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 bg-white border-b border-gray-200 px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">

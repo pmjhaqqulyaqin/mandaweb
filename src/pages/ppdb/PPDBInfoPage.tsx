@@ -6,7 +6,7 @@ import {
 import { HeaderWithSettings } from '../../components/HeaderWithSettings';
 import { FooterWithSettings } from '../../components/FooterWithSettings';
 import { SEO } from '../../components/SEO';
-import { apiClient, SERVER_BASE } from '../../lib/api';
+import { apiClient, fetchPublicHybrid, SERVER_BASE } from '../../lib/api';
 import { toast } from 'sonner';
 
 // ============================================================
@@ -286,7 +286,7 @@ export const PPDBInfoPage = () => {
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const data = await apiClient<any>('/ppdb/config');
+        const data = await fetchPublicHybrid<any>('/ppdb', '/ppdb/config');
         setConfig(data);
       } catch (err) {
         console.error('Failed to load PPDB config:', err);

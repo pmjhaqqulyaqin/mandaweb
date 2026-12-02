@@ -82,7 +82,9 @@ export const PublicDownloadsPage = () => {
   const handleDownload = async (item: DownloadItem) => {
     const url = item.filePath?.startsWith('/admin-api/')
       ? `${ADMIN_API_BASE_URL}/public/downloads/${encodeURIComponent(item.id)}/file`
-      : `${API_BASE_URL}/downloads/${encodeURIComponent(item.id)}/file`;
+      : item.filePath?.startsWith('/uploads/')
+        ? `${SERVER_BASE}${item.filePath}`
+        : `${API_BASE_URL}/downloads/${encodeURIComponent(item.id)}/file`;
     const link = document.createElement('a');
     link.href = url;
     link.download = item.fileName;

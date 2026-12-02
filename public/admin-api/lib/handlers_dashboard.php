@@ -27,6 +27,8 @@ function mw_handle_dashboard(string $method, string $subPath): void
             'unreadContacts' => (int)$pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn(),
             'totalContacts' => (int)$pdo->query('SELECT COUNT(*) FROM contact_messages')->fetchColumn(),
             'admins' => (int)$pdo->query('SELECT COUNT(*) FROM admin_users WHERE is_active = 1')->fetchColumn(),
+            'settings' => (int)$pdo->query('SELECT COUNT(*) FROM site_settings')->fetchColumn(),
+            'ppdb' => (int)$pdo->query('SELECT COUNT(*) FROM site_ppdb')->fetchColumn(),
         ];
 
         $recentLogs = $pdo->query(
@@ -258,6 +260,7 @@ function mw_handle_dashboard(string $method, string $subPath): void
             $b = mw_read_json_body();
             $label = mw_clean_text($b['label'] ?? '', 80);
             $url = mw_validate_url((string)($b['url'] ?? '/'), true);
+            $icon = !empty($b['icon']) ? mw_validate_url((string)$b['icon'], true) : null;
             $parentId = !empty($b['parentId']) ? mw_clean_text($b['parentId'], 64) : null;
             $order = (int)($b['order'] ?? 0);
             $isActive = !isset($b['isActive']) || (bool)$b['isActive'] ? 1 : 0;
@@ -269,7 +272,7 @@ function mw_handle_dashboard(string $method, string $subPath): void
             $pdo->prepare(
                 'INSERT INTO site_menus (id, label, url, icon, parent_id, sort_order, is_active, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([$id, $label, $url, null, $parentId, $order, $isActive, $now, $now]);
+            )->execute([$id, $label, $url, $icon, $parentId, $order, $isActive, $now, $now]);
             mw_audit_log($admin['id'], $admin['username'], 'MENU_CREATED', 'menu', $id, $label);
             mw_json(['id' => $id, 'message' => 'Menu berhasil ditambahkan.'], 201);
         }
@@ -281,6 +284,7 @@ function mw_handle_dashboard(string $method, string $subPath): void
             $b = mw_read_json_body();
             $label = mw_clean_text($b['label'] ?? '', 80);
             $url = mw_validate_url((string)($b['url'] ?? '/'), true);
+            $icon = !empty($b['icon']) ? mw_validate_url((string)$b['icon'], true) : null;
             $parentId = !empty($b['parentId']) ? mw_clean_text($b['parentId'], 64) : null;
             $order = (int)($b['order'] ?? 0);
             $isActive = !isset($b['isActive']) || (bool)$b['isActive'] ? 1 : 0;
@@ -288,9 +292,9 @@ function mw_handle_dashboard(string $method, string $subPath): void
                 mw_error('Label dan URL menu wajib diisi.', 422);
             }
             $stmt = $pdo->prepare(
-                'UPDATE site_menus SET label = ?, url = ?, parent_id = ?, sort_order = ?, is_active = ?, updated_at = ? WHERE id = ?'
+                'UPDATE site_menus SET label = ?, url = ?, icon = ?, parent_id = ?, sort_order = ?, is_active = ?, updated_at = ? WHERE id = ?'
             );
-            $stmt->execute([$label, $url, $parentId, $order, $isActive, mw_now_iso(), $id]);
+            $stmt->execute([$label, $url, $icon, $parentId, $order, $isActive, mw_now_iso(), $id]);
             if ($stmt->rowCount() === 0) {
                 mw_error('Menu tidak ditemukan.', 404);
             }
@@ -389,23 +393,25 @@ function mw_handle_dashboard(string $method, string $subPath): void
             $b = mw_read_json_body();
             $title = mw_clean_text($b['title'] ?? '', 180);
             $storedName = basename((string)($b['storedName'] ?? ''));
+            $externalPath = trim((string)($b['filePath'] ?? ''));
             $fileName = mw_clean_text($b['fileName'] ?? '', 180);
             $fileSize = max(0, (int)($b['fileSize'] ?? 0));
             $fileType = mw_clean_text($b['fileType'] ?? 'pdf', 20);
             $category = in_array($b['category'] ?? '', ['pdf_documents', 'project_assets', 'archive'], true) ? $b['category'] : 'pdf_documents';
             $desc = mw_clean_text($b['description'] ?? '', 400);
 
-            if ($title === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $storedName)) {
-                mw_error('Judul dan berkas unggahan yang valid wajib diisi.', 422);
+            $isUploaded = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $storedName) === 1;
+            $validPath = $isUploaded ? '/admin-api/public/media/' . $storedName : mw_validate_url($externalPath, true);
+            if ($title === '' || $validPath === '') {
+                mw_error('Judul dan berkas unggahan atau URL dokumen yang valid wajib diisi.', 422);
             }
 
             $id = mw_uuid_v4();
             $now = mw_now_iso();
-            $filePath = '/admin-api/public/media/' . $storedName;
             $pdo->prepare(
                 'INSERT INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?, ?)'
-            )->execute([$id, $title, $desc, $fileName ?: $storedName, $storedName, $filePath, $fileSize, $fileType, $category, $admin['fullName'], $now, $now]);
+            )->execute([$id, $title, $desc, $fileName ?: basename($validPath), $isUploaded ? $storedName : '', $validPath, $fileSize, $fileType, $category, $admin['fullName'], $now, $now]);
             mw_audit_log($admin['id'], $admin['username'], 'DOWNLOAD_CREATED', 'download', $id, $title);
             mw_json(['id' => $id, 'message' => 'Dokumen unduhan ditambahkan.'], 201);
         }
@@ -421,9 +427,12 @@ function mw_handle_dashboard(string $method, string $subPath): void
                 mw_error('Dokumen tidak ditemukan.', 404);
             }
             $pdo->prepare('DELETE FROM site_downloads WHERE id = ?')->execute([$id]);
-            $filePath = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . basename((string)$row['stored_name']);
-            if (is_file($filePath)) {
-                @unlink($filePath);
+            $stored = (string)($row['stored_name'] ?? '');
+            if (preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $stored)) {
+                $filePath = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $stored;
+                if (is_file($filePath)) {
+                    @unlink($filePath);
+                }
             }
             mw_audit_log($admin['id'], $admin['username'], 'DOWNLOAD_DELETED', 'download', $id);
             mw_json(['message' => 'Dokumen dihapus.']);
@@ -469,82 +478,19 @@ function mw_handle_dashboard(string $method, string $subPath): void
             mw_json($rows);
         }
         if ($method === 'PUT') {
-            $b = mw_read_json_body();
+            $b = mw_read_json_body(1048576);
             $items = $b['settings'] ?? [];
             if (!is_array($items)) {
                 mw_error('Format pengaturan tidak valid.', 422);
             }
 
-            $allowedKeys = [
-                'school_name' => 'identity',
-                'address' => 'identity',
-                'district_city' => 'identity',
-                'phone' => 'identity',
-                'email' => 'identity',
-                'logo_url' => 'identity',
-                'favicon_url' => 'identity',
-                'latitude' => 'identity',
-                'longitude' => 'identity',
-                'map_embed_url' => 'identity',
-                'facebook_url' => 'social',
-                'instagram_url' => 'social',
-                'twitter_url' => 'social',
-                'youtube_url' => 'social',
-                'tiktok_url' => 'social',
-                'related_websites' => 'footer',
-                'footer_credit_text' => 'footer',
-                'hero_animation_enabled' => 'hero',
-                'hero_slider_duration' => 'hero',
-                'hero_image_1' => 'hero',
-                'hero_image_2' => 'hero',
-                'hero_image_3' => 'hero',
-                'hero_image_4' => 'hero',
-                'maintenance_mode' => 'system',
-                'maintenance_title' => 'system',
-                'maintenance_message' => 'system',
-                'maintenance_estimate' => 'system',
-                'maintenance_contact_text' => 'system',
-                'maintenance_contact_url' => 'system',
-                'stat_total_siswa' => 'stats',
-                'stat_total_gtk' => 'stats',
-                'stat_total_rombel' => 'stats',
-                'stat_total_berita' => 'stats',
-            ];
-
-            $urlKeys = [
-                'logo_url', 'favicon_url', 'map_embed_url',
-                'facebook_url', 'instagram_url', 'twitter_url', 'youtube_url', 'tiktok_url',
-                'hero_image_1', 'hero_image_2', 'hero_image_3', 'hero_image_4', 'maintenance_contact_url',
-            ];
-
-            $now = mw_now_iso();
-            $stmt = $pdo->prepare(
-                'INSERT INTO site_settings (setting_key, setting_value, setting_group, updated_at)
-                 VALUES (?, ?, ?, ?)
-                 ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at'
-            );
-
             $pdo->beginTransaction();
             try {
-                foreach ($items as $k => $val) {
-                    if (!isset($allowedKeys[$k])) {
-                        continue;
-                    }
-                    $strVal = is_string($val) ? trim($val) : (is_numeric($val) ? (string)$val : '');
-                    if (in_array($k, $urlKeys, true) && $strVal !== '') {
-                        $strVal = mw_validate_url($strVal, true);
-                    } else {
-                        $strVal = mw_clean_text($strVal, 4000);
-                    }
-                    $stmt->execute([$k, $strVal, $allowedKeys[$k], $now]);
-                }
+                mw_save_settings_map($pdo, $items, false);
                 $pdo->commit();
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
-                }
-                if ($e instanceof ErrorException) {
-                    mw_error($e->getMessage(), 422);
                 }
                 throw $e;
             }
@@ -552,6 +498,16 @@ function mw_handle_dashboard(string $method, string $subPath): void
             mw_audit_log($admin['id'], $admin['username'], 'SETTINGS_UPDATED', 'settings', null, 'Updated site settings');
             mw_json(['message' => 'Pengaturan website berhasil disimpan.']);
         }
+    }
+
+    // ── PPDB / PMB CONFIGURATION ──
+    if ($subPath === '/dashboard/ppdb') {
+        mw_handle_ppdb_dashboard($pdo, $admin, $method);
+    }
+
+    // ── IMPORT / SYNC LEGACY PUBLIC WEBSITE DATA ──
+    if ($method === 'POST' && $subPath === '/dashboard/import-legacy') {
+        mw_handle_import_legacy($pdo, $admin);
     }
 
     // ── ADMIN USERS MANAGEMENT ──

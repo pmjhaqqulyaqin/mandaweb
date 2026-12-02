@@ -16,6 +16,42 @@ function mw_clean_text(mixed $value, int $maxLen = 255): string
     return $text;
 }
 
+/**
+ * Validate safe image data URI (PNG, JPEG, WEBP, ICO) for logo/favicon settings.
+ */
+function mw_validate_image_url_or_data_uri(string $value): string
+{
+    $clean = trim($value);
+    if ($clean === '') {
+        return '';
+    }
+    if (str_starts_with(strtolower($clean), 'data:')) {
+        if (strlen($clean) > 524288) {
+            mw_error('Ukuran gambar base64 melebihi batas 512 KB.', 422);
+        }
+        if (!preg_match('#^data:image/(png|jpeg|jpg|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$#i', $clean)) {
+            mw_error('Format data URI gambar tidak didukung (hanya PNG, JPG, WEBP, ICO).', 422);
+        }
+        return $clean;
+    }
+    return mw_validate_url($clean, true);
+}
+
+/**
+ * Extract clean Google Maps embed URL even if pasted with iframe HTML attributes.
+ */
+function mw_clean_map_embed_url(string $value): string
+{
+    $clean = trim($value);
+    if ($clean === '') {
+        return '';
+    }
+    if (preg_match('#https://(?:www\.)?google\.com/maps/embed[^\s"\'<>]+#i', $clean, $m)) {
+        $clean = $m[0];
+    }
+    return mw_validate_url($clean, false);
+}
+
 function mw_validate_username(string $username): string
 {
     $clean = strtolower(trim($username));

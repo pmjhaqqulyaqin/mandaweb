@@ -47,10 +47,11 @@ export const NewsDetailPage = () => {
   };
 
   const imageUrl = useMemo(() => {
+    if (article?.imageUrl) return article.imageUrl;
     if (!article?.content) return null;
     const imgMatch = article.content.match(/<img[^>]+src=["']([^"']+)["']/);
     return imgMatch ? imgMatch[1] : null;
-  }, [article?.content]);
+  }, [article?.imageUrl, article?.content]);
 
   const readingTime = useMemo(() => {
     if (!article?.content) return 1;
@@ -544,8 +545,8 @@ export const NewsDetailPage = () => {
                     </h3>
                     <div className="space-y-3">
                       {recentNews.map((n) => {
-                        const imgMatch = n.content.match(/<img[^>]+src=["']([^"']+)["']/);
-                        const nImg = imgMatch ? imgMatch[1] : null;
+                        const imgMatch = (n.content || '').match(/<img[^>]+src=["']([^"']+)["']/);
+                        const nImg = n.imageUrl || (imgMatch ? imgMatch[1] : null);
                         return (
                           <Link key={n.id} to={`/news/${n.id}`} className="flex gap-3 group items-center">
                             {nImg && (
@@ -593,8 +594,8 @@ export const NewsDetailPage = () => {
                     </h3>
                     <div className="space-y-3">
                       {randomNews.map((n) => {
-                        const imgMatch = n.content.match(/<img[^>]+src=["']([^"']+)["']/);
-                        const nImg = imgMatch ? imgMatch[1] : null;
+                        const imgMatch = (n.content || '').match(/<img[^>]+src=["']([^"']+)["']/);
+                        const nImg = n.imageUrl || (imgMatch ? imgMatch[1] : null);
                         return (
                           <Link key={n.id} to={`/news/${n.id}`} className="flex gap-3 group items-center">
                             {nImg && (

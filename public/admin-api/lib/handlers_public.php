@@ -64,11 +64,22 @@ function mw_handle_public(string $method, string $subPath): void
     if ($method === 'GET' && $subPath === '/public/news/summary') {
         $limit = max(1, min(20, (int)($_GET['limit'] ?? 6)));
         $stmt = $pdo->prepare(
-            "SELECT id, title, excerpt, image_url AS imageUrl, category, publish_date AS publishDate
+            "SELECT id, title, excerpt, content, image_url AS imageUrl, category, publish_date AS publishDate
              FROM site_news WHERE status = 'Published' ORDER BY publish_date DESC LIMIT ?"
         );
         $stmt->execute([$limit]);
         $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            if (empty($r['imageUrl']) && !empty($r['content'])) {
+                if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', (string)$r['content'], $m)) {
+                    $r['imageUrl'] = $m[1];
+                }
+            }
+            if (empty($r['excerpt']) && !empty($r['content'])) {
+                $r['excerpt'] = mb_substr(trim(strip_tags((string)$r['content'])), 0, 220, 'UTF-8');
+            }
+            unset($r['content']);
+        }
         mw_json([
             'source' => count($rows) > 0 ? 'standalone' : 'empty',
             'data' => $rows,
@@ -128,6 +139,15 @@ function mw_handle_public(string $method, string $subPath): void
         mw_json([
             'source' => count($rows) > 0 ? 'standalone' : 'empty',
             'data' => $rows,
+        ]);
+    }
+
+    if ($method === 'GET' && $subPath === '/public/ppdb') {
+        $row = $pdo->query("SELECT config_json FROM site_ppdb WHERE id = 'default' LIMIT 1")->fetch();
+        $data = $row ? json_decode((string)$row['config_json'], true) : null;
+        mw_json([
+            'source' => is_array($data) ? 'standalone' : 'empty',
+            'data' => is_array($data) ? $data : null,
         ]);
     }
 

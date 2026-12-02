@@ -17,8 +17,11 @@ const DEFAULT_MAP_URL =
 
 function getSafeMapUrl(url?: string): string {
   if (!url) return DEFAULT_MAP_URL;
+  const trimmed = url.trim();
+  const embedMatch = trimmed.match(/https:\/\/(?:www\.)?google\.com\/maps\/embed[^\s"'<>]+/i);
+  const candidate = embedMatch ? embedMatch[0] : trimmed;
   try {
-    const parsed = new URL(url.trim());
+    const parsed = new URL(candidate);
     if (parsed.protocol === 'https:') return parsed.toString();
   } catch {
     // fallback below

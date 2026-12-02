@@ -26,6 +26,20 @@ interface LayoutSection {
   props?: any;
 }
 
+const SERVICE_SUB_SLUGS = new Set([
+  'izin-pembuatan-surat-keterangan',
+  'izin-legalisir-online',
+  'legalisir-online',
+  'permohonan-izin-siswa',
+  'izin-siswa',
+  'izin-penelitian',
+  'izin-sosialisasi',
+  'izin-magang',
+  'buku-tamu',
+  'layanan-pengaduan-masyarakat',
+  'layanan-pengaduan',
+]);
+
 export const DynamicPage = () => {
   const { slug } = useRouterParams<{ slug: string }>();
   const { queryBySlug } = usePages();
@@ -49,13 +63,13 @@ export const DynamicPage = () => {
     );
   }
 
-  // layanan → LayananPage (stays on website)
-  if (slug === 'layanan') {
+  // layanan or service submenu slugs → LayananPage (stays on website)
+  if (slug === 'layanan' || SERVICE_SUB_SLUGS.has(slug)) {
     return (
       <div className="min-h-screen bg-white flex flex-col">
         <SEO title="Layanan Publik (SALAM MANDA)" description="Sistem Aplikasi Layanan Satu Pintu MAN 2 Lombok Timur." />
         <HeaderWithSettings />
-        <LayananPage />
+        <LayananPage initialServiceSlug={slug === 'layanan' ? undefined : slug} />
         <FooterWithSettings />
       </div>
     );

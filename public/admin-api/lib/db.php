@@ -167,6 +167,12 @@ function mw_migrate_schema(PDO $pdo): void
             updated_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS site_ppdb (
+            id TEXT PRIMARY KEY,
+            config_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_news_status_date ON site_news(status, publish_date DESC);
         CREATE INDEX IF NOT EXISTS idx_pages_slug ON site_pages(slug);
         CREATE INDEX IF NOT EXISTS idx_contacts_status ON contact_messages(status, created_at DESC);

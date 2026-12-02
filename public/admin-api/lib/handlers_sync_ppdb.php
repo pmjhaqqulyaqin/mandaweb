@@ -295,7 +295,7 @@ function mw_resolve_import_html(string $rawHtml): string
 
 function mw_handle_localize_media(PDO $pdo, array $admin): void
 {
-    $migrated = ['settings' => 0, 'news' => 0, 'gallery' => 0, 'pages' => 0, 'announcements' => 0, 'downloads' => 0, 'ppdb' => 0];
+    $migrated = ['settings' => 0, 'menus' => 0, 'news' => 0, 'gallery' => 0, 'pages' => 0, 'announcements' => 0, 'downloads' => 0, 'ppdb' => 0];
     $now = mw_now_iso();
 
     $pdo->beginTransaction();
@@ -394,6 +394,19 @@ function mw_handle_localize_media(PDO $pdo, array $admin): void
             }
         }
 
+        // 8. Menus icons
+        $updMenu = $pdo->prepare('UPDATE site_menus SET icon = ?, updated_at = ? WHERE id = ?');
+        foreach ($pdo->query('SELECT id, icon FROM site_menus')->fetchAll() as $row) {
+            $oldIcon = trim((string)($row['icon'] ?? ''));
+            if ($oldIcon !== '') {
+                $newIcon = mw_resolve_import_image_url($oldIcon);
+                if ($newIcon !== '' && $newIcon !== $oldIcon) {
+                    $updMenu->execute([$newIcon, $now, $row['id']]);
+                    $migrated['menus']++;
+                }
+            }
+        }
+
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -475,12 +488,7 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 $label = mw_clean_text($m['label'], 80);
                 $url = mw_safe_import_url((string)($m['url'] ?? '/'));
                 $rawIcon = (string)($m['icon'] ?? '');
-                $icon = null;
-                if ($rawIcon !== '') {
-                    $icon = str_starts_with(strtolower(trim($rawIcon)), 'data:image/')
-                        ? mw_store_base64_image_to_media($rawIcon)
-                        : mw_safe_import_url($rawIcon);
-                }
+                $icon = $rawIcon !== '' ? (mw_resolve_import_image_url($rawIcon) ?: null) : null;
                 $parentId = !empty($m['parentId']) ? mw_clean_text($m['parentId'], 64) : null;
                 $order = (int)($m['order'] ?? 0);
                 $isActive = !isset($m['isActive']) || (bool)$m['isActive'] ? 1 : 0;

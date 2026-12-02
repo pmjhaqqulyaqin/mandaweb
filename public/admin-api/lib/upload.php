@@ -156,7 +156,7 @@ function mw_store_binary_to_media(string $binary, ?string $preferredDocExt = nul
     ];
 }
 
-function mw_mirror_legacy_asset_to_local(string $url, bool $allowDocs = false, int $maxBytes = 25165824): ?array
+function mw_mirror_legacy_asset_to_local(string $url, bool $allowDocs = false, int $maxBytes = 67108864): ?array
 {
     static $cache = [];
     $trimmed = trim($url);
@@ -187,7 +187,7 @@ function mw_mirror_legacy_asset_to_local(string $url, bool $allowDocs = false, i
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_TIMEOUT => 10,
+                CURLOPT_TIMEOUT => 30,
                 CURLOPT_CONNECTTIMEOUT => 5,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,

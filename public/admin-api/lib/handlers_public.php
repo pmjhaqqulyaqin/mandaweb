@@ -138,8 +138,9 @@ function mw_handle_public(string $method, string $subPath): void
         );
         $stmt->execute([$slug]);
         $page = $stmt->fetch();
+        $hasSettings = (int)$pdo->query('SELECT COUNT(*) FROM site_settings')->fetchColumn() > 0;
         mw_json([
-            'source' => $page ? 'standalone' : 'empty',
+            'source' => ($page || $hasSettings) ? 'standalone' : 'empty',
             'data' => $page ?: null,
         ]);
     }
@@ -149,8 +150,9 @@ function mw_handle_public(string $method, string $subPath): void
             'SELECT id, title, description, type, image_url AS imageUrl, link_url AS linkUrl, link_label AS linkLabel
              FROM site_announcements WHERE is_active = 1 ORDER BY created_at DESC'
         )->fetchAll();
+        $hasSettings = (int)$pdo->query('SELECT COUNT(*) FROM site_settings')->fetchColumn() > 0;
         mw_json([
-            'source' => count($rows) > 0 ? 'standalone' : 'empty',
+            'source' => (count($rows) > 0 || $hasSettings) ? 'standalone' : 'empty',
             'data' => $rows,
         ]);
     }

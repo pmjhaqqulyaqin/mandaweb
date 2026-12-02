@@ -27,6 +27,7 @@ interface LayoutSection {
 }
 
 const SERVICE_SUB_SLUGS = new Set([
+  'cetak-kartu-pelajar',
   'izin-pembuatan-surat-keterangan',
   'izin-legalisir-online',
   'legalisir-online',

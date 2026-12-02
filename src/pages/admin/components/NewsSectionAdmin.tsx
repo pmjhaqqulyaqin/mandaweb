@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2, Edit2, Upload, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminDashboardApi } from '../../../lib/adminApi';
+import { resolveAssetUrl } from '../../../lib/api';
 
 export const NewsSectionAdmin: React.FC = () => {
   const [items, setItems] = useState<any[]>([]);
@@ -217,7 +218,7 @@ export const NewsSectionAdmin: React.FC = () => {
           <div className="divide-y divide-gray-100">
             {items.map((item) => {
               const imgMatch = (item.content || '').match(/<img[^>]+src=["']([^"']+)["']/i);
-              const thumb = item.imageUrl || (imgMatch ? imgMatch[1] : '');
+              const thumb = resolveAssetUrl(item.imageUrl || (imgMatch ? imgMatch[1] : ''));
               return (
                 <div key={item.id} className="p-4 flex items-center justify-between gap-4 hover:bg-gray-50/70">
                   <div className="flex items-center gap-3 min-w-0">

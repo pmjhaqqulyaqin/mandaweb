@@ -308,6 +308,10 @@ export const SettingsSectionAdmin: React.FC = () => {
             <label className="block text-xs font-semibold text-gray-700 mb-1">TikTok URL</label>
             <input type="text" value={settings['tiktok_url'] || ''} onChange={(e) => updateField('tiktok_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
           </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Telegram (URL / @username / No. HP)</label>
+            <input type="text" value={settings['telegram_url'] || ''} onChange={(e) => updateField('telegram_url', e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
+          </div>
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-700 mb-1">URL Embed Google Maps</label>

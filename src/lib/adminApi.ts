@@ -178,42 +178,158 @@ export const adminDashboardApi = {
   // PPDB / PMB
   getPpdb: () => adminFetch<any>('/dashboard/ppdb'),
   savePpdb: (data: any) => adminFetch<any>('/dashboard/ppdb', { method: 'PUT', data }),
-  // Legacy public API sync
+  // Legacy public API sync (chunked to avoid oversized single JSON payloads)
   syncLegacyPublicData: async (overwrite = false) => {
-    const safeFetchJson = async (path: string, fallback: any) => {
+    const safeFetch = async <T,>(path: string, fallback: T): Promise<{ ok: boolean; data: T }> => {
       try {
         const r = await fetch(`${API_BASE_URL}${path}`);
-        if (!r.ok) return fallback;
-        return await r.json();
+        if (!r.ok) return { ok: false, data: fallback };
+        const json = await r.json();
+        return { ok: true, data: json as T };
       } catch {
-        return fallback;
+        return { ok: false, data: fallback };
       }
     };
-    const [settings, menus, news, gallery, downloads, announcements, stats, ppdb] = await Promise.all([
-      safeFetchJson('/settings/public', []),
-      safeFetchJson('/menus', []),
-      safeFetchJson('/news', []),
-      safeFetchJson('/gallery', []),
-      safeFetchJson('/downloads', []),
-      safeFetchJson('/announcements/active', []),
-      safeFetchJson('/analytics/public-stats', null),
-      safeFetchJson('/ppdb/config', null),
+
+    const chunkByBytes = <T,>(items: T[], maxBytes: number): T[][] => {
+      if (!items.length) return [];
+      const chunks: T[][] = [];
+      let current: T[] = [];
+      let currentBytes = 0;
+
+      for (const item of items) {
+        const itemBytes = JSON.stringify(item).length + 2;
+        if (current.length > 0 && currentBytes + itemBytes > maxBytes) {
+          chunks.push(current);
+          current = [];
+          currentBytes = 0;
+        }
+        current.push(item);
+        currentBytes += itemBytes;
+      }
+      if (current.length > 0) {
+        chunks.push(current);
+      }
+      return chunks;
+    };
+
+    const [
+      settingsRes,
+      menusRes,
+      newsRes,
+      galleryRes,
+      pagesRes,
+      downloadsRes,
+      announcementsRes,
+      statsRes,
+      ppdbRes,
+    ] = await Promise.all([
+      safeFetch<any[]>('/settings/public', []),
+      safeFetch<any[]>('/menus', []),
+      safeFetch<any[]>('/news', []),
+      safeFetch<any[]>('/gallery', []),
+      safeFetch<any[]>('/pages', []),
+      safeFetch<any[]>('/downloads', []),
+      safeFetch<any[]>('/announcements/active', []),
+      safeFetch<any>('/analytics/public-stats', null),
+      safeFetch<any>('/ppdb/config', null),
     ]);
 
-    return adminFetch<{ message: string; imported: Record<string, number> }>('/dashboard/import-legacy', {
+    const totals: Record<string, number> = {
+      settings: 0,
+      menus: 0,
+      news: 0,
+      gallery: 0,
+      pages: 0,
+      announcements: 0,
+      downloads: 0,
+      ppdb: 0,
+    };
+
+    const mergeImported = (imported?: Record<string, number>) => {
+      if (!imported) return;
+      for (const [k, v] of Object.entries(imported)) {
+        totals[k] = (totals[k] || 0) + Number(v || 0);
+      }
+    };
+
+    // Batch 1: Lightweight configuration, menus, pages, downloads, announcements, PPDB
+    const baseClear: string[] = [];
+    if (overwrite) {
+      if (menusRes.ok) baseClear.push('menus');
+      if (pagesRes.ok) baseClear.push('pages');
+      if (downloadsRes.ok) baseClear.push('downloads');
+      if (announcementsRes.ok) baseClear.push('announcements');
+    }
+
+    const baseRes = await adminFetch<{ message: string; imported: Record<string, number> }>('/dashboard/import-legacy', {
       method: 'POST',
       data: {
         overwrite,
-        settings,
-        menus,
-        news,
-        gallery,
-        downloads,
-        announcements,
-        stats,
-        ppdb,
+        clearSections: baseClear,
+        ...(settingsRes.ok ? { settings: settingsRes.data } : {}),
+        ...(statsRes.ok && statsRes.data ? { stats: statsRes.data } : {}),
+        ...(ppdbRes.ok && ppdbRes.data ? { ppdb: ppdbRes.data } : {}),
+        ...(menusRes.ok ? { menus: menusRes.data } : {}),
+        ...(pagesRes.ok ? { pages: pagesRes.data } : {}),
+        ...(downloadsRes.ok ? { downloads: downloadsRes.data } : {}),
+        ...(announcementsRes.ok ? { announcements: announcementsRes.data } : {}),
       },
     });
+    mergeImported(baseRes.imported);
+
+    // Batch 2..N: Gallery (chunked <= 1.5 MB per request)
+    if (galleryRes.ok) {
+      const galleryList = Array.isArray(galleryRes.data) ? galleryRes.data : [];
+      if (galleryList.length === 0 && overwrite) {
+        await adminFetch('/dashboard/import-legacy', {
+          method: 'POST',
+          data: { overwrite: true, clearSections: ['gallery'], gallery: [] },
+        });
+      } else {
+        const galChunks = chunkByBytes(galleryList, 1_500_000);
+        for (let i = 0; i < galChunks.length; i++) {
+          const res = await adminFetch<{ message: string; imported: Record<string, number> }>('/dashboard/import-legacy', {
+            method: 'POST',
+            data: {
+              overwrite,
+              clearSections: overwrite && i === 0 ? ['gallery'] : [],
+              gallery: galChunks[i],
+            },
+          });
+          mergeImported(res.imported);
+        }
+      }
+    }
+
+    // Batch M..K: News (chunked <= 1.8 MB per request; large embedded-image articles go individually)
+    if (newsRes.ok) {
+      const newsList = Array.isArray(newsRes.data) ? newsRes.data : [];
+      if (newsList.length === 0 && overwrite) {
+        await adminFetch('/dashboard/import-legacy', {
+          method: 'POST',
+          data: { overwrite: true, clearSections: ['news'], news: [] },
+        });
+      } else {
+        const newsChunks = chunkByBytes(newsList, 1_800_000);
+        for (let i = 0; i < newsChunks.length; i++) {
+          const res = await adminFetch<{ message: string; imported: Record<string, number> }>('/dashboard/import-legacy', {
+            method: 'POST',
+            data: {
+              overwrite,
+              clearSections: overwrite && i === 0 ? ['news'] : [],
+              news: newsChunks[i],
+            },
+          });
+          mergeImported(res.imported);
+        }
+      }
+    }
+
+    return {
+      message: baseRes.message || 'Data website publik berhasil disinkronkan.',
+      imported: totals,
+    };
   },
   // Admins & Audit Logs
   listAdmins: () => adminFetch<AdminUser[]>('/dashboard/admins'),

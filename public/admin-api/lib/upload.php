@@ -104,9 +104,79 @@ function mw_handle_upload(array $file, string $purpose = 'document'): array
     ];
 }
 
+function mw_store_base64_image_to_media(string $dataUri, int $maxBytes = MW_MAX_UPLOAD_BYTES): ?string
+{
+    $trimmed = trim($dataUri);
+    if (!preg_match('#^data:image/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$#i', $trimmed, $m)) {
+        return null;
+    }
+
+    $rawB64 = preg_replace('/\s+/', '', $m[2]) ?? '';
+    if ($rawB64 === '') {
+        return null;
+    }
+
+    $binary = base64_decode($rawB64, true);
+    if ($binary === false || $binary === '' || strlen($binary) > $maxBytes) {
+        return null;
+    }
+
+    $imgInfo = @getimagesizefromstring($binary);
+    if ($imgInfo === false || empty($imgInfo[2])) {
+        return null;
+    }
+
+    $extMap = [
+        IMAGETYPE_JPEG => 'jpg',
+        IMAGETYPE_PNG => 'png',
+        IMAGETYPE_WEBP => 'webp',
+        IMAGETYPE_GIF => 'gif',
+    ];
+    $ext = $extMap[(int)$imgInfo[2]] ?? null;
+    if ($ext === null) {
+        return null;
+    }
+
+    // Deterministic 32-hex filename avoids duplicate media files across re-syncs
+    $storedName = substr(hash('sha256', $binary), 0, 32) . '.' . $ext;
+    $uploadDir = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0750, true);
+    }
+
+    $destPath = $uploadDir . DIRECTORY_SEPARATOR . $storedName;
+    if (!is_file($destPath)) {
+        if (@file_put_contents($destPath, $binary, LOCK_EX) === false) {
+            return null;
+        }
+        @chmod($destPath, 0640);
+    }
+
+    return '/admin-api/public/media/' . $storedName;
+}
+
+function mw_extract_embedded_images_to_media(string $html, int $maxBytes = MW_MAX_UPLOAD_BYTES): string
+{
+    if ($html === '' || !str_contains($html, 'data:image/')) {
+        return $html;
+    }
+    $result = preg_replace_callback(
+        '/(<img\b[^>]*?\bsrc=)(["\'])(data:image\/[^"\']+)(\2)/i',
+        static function (array $m) use ($maxBytes): string {
+            $savedUrl = mw_store_base64_image_to_media($m[3], $maxBytes);
+            if ($savedUrl !== null) {
+                return $m[1] . $m[2] . $savedUrl . $m[2];
+            }
+            return $m[0];
+        },
+        $html
+    );
+    return $result ?? $html;
+}
+
 function mw_serve_stored_file(string $storedName, ?string $downloadFilename = null): void
 {
-    if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $storedName)) {
+    if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|gif|pdf|docx|xlsx|pptx|zip)$/', $storedName)) {
         mw_error('Berkas tidak ditemukan.', 404);
     }
 
@@ -120,6 +190,7 @@ function mw_serve_stored_file(string $storedName, ?string $downloadFilename = nu
         'jpg' => 'image/jpeg',
         'png' => 'image/png',
         'webp' => 'image/webp',
+        'gif' => 'image/gif',
         'pdf' => 'application/pdf',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

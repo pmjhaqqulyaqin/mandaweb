@@ -110,6 +110,17 @@ function mw_save_settings_map(PDO $pdo, array $items, bool $onlyIfMissing = fals
                 $strVal = mw_validate_image_url_or_data_uri($strVal);
             } elseif ($k === 'map_embed_url') {
                 $strVal = mw_clean_map_embed_url($strVal);
+            } elseif ($k === 'telegram_url') {
+                $strVal = mw_clean_text($strVal, 200);
+                if (preg_match('/^(javascript|data|vbscript):/i', $strVal)) {
+                    mw_error('Skema URL tidak diizinkan.', 422);
+                }
+                if (preg_match('/^https?:\/\/app\.mandualotim\.sch\.id(\/|$)/i', $strVal)) {
+                    mw_error('Tautan tidak boleh mengarah ke app.mandualotim.sch.id.', 422);
+                }
+                if (!preg_match('/^(@[a-zA-Z0-9_]{3,}|[+0-9][0-9\s-]{5,24})$/', $strVal)) {
+                    $strVal = mw_validate_url($strVal, true);
+                }
             } elseif (in_array($k, $urlKeys, true)) {
                 $strVal = mw_validate_url($strVal, true);
             } elseif ($k === 'related_websites') {
@@ -261,8 +272,15 @@ function mw_safe_import_url(string $raw): string
 
 function mw_handle_import_legacy(PDO $pdo, array $admin): void
 {
-    $b = mw_read_json_body(5242880); // 5 MB max for initial site snapshot import
+    $b = mw_read_json_body(16777216); // Up to 16 MB per batch
     $overwrite = !empty($b['overwrite']);
+    $clearList = is_array($b['clearSections'] ?? null) ? $b['clearSections'] : null;
+    $shouldClear = static function (string $section) use ($overwrite, $clearList): bool {
+        if (!$overwrite) {
+            return false;
+        }
+        return $clearList === null ? true : in_array($section, $clearList, true);
+    };
     $now = mw_now_iso();
 
     $summary = [
@@ -300,19 +318,28 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 2. Menus
         if (is_array($b['menus'] ?? null)) {
-            $stmtMenu = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_menus (id, label, url, icon, parent_id, sort_order, is_active, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            if ($overwrite) {
+            if ($shouldClear('menus')) {
                 $pdo->exec('DELETE FROM site_menus');
             }
+            $menuSql = $overwrite
+                ? 'INSERT INTO site_menus (id, label, url, icon, parent_id, sort_order, is_active, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET label = excluded.label, url = excluded.url, icon = excluded.icon, parent_id = excluded.parent_id, sort_order = excluded.sort_order, is_active = excluded.is_active, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_menus (id, label, url, icon, parent_id, sort_order, is_active, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmtMenu = $pdo->prepare($menuSql);
             foreach ($b['menus'] as $m) {
                 if (!is_array($m) || empty($m['label'])) continue;
                 $id = mw_clean_text($m['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $label = mw_clean_text($m['label'], 80);
                 $url = mw_safe_import_url((string)($m['url'] ?? '/'));
-                $icon = !empty($m['icon']) ? mw_safe_import_url((string)$m['icon']) : null;
+                $rawIcon = (string)($m['icon'] ?? '');
+                $icon = null;
+                if ($rawIcon !== '') {
+                    $icon = str_starts_with(strtolower(trim($rawIcon)), 'data:image/')
+                        ? mw_store_base64_image_to_media($rawIcon)
+                        : mw_safe_import_url($rawIcon);
+                }
                 $parentId = !empty($m['parentId']) ? mw_clean_text($m['parentId'], 64) : null;
                 $order = (int)($m['order'] ?? 0);
                 $isActive = !isset($m['isActive']) || (bool)$m['isActive'] ? 1 : 0;
@@ -323,23 +350,33 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 3. News
         if (is_array($b['news'] ?? null)) {
-            $stmtNews = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_news (id, title, excerpt, content, category, author, image_url, status, publish_date, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            if ($overwrite) {
+            if ($shouldClear('news')) {
                 $pdo->exec('DELETE FROM site_news');
             }
+            $newsSql = $overwrite
+                ? 'INSERT INTO site_news (id, title, excerpt, content, category, author, image_url, status, publish_date, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, excerpt = excluded.excerpt, content = excluded.content, category = excluded.category, author = excluded.author, image_url = excluded.image_url, status = excluded.status, publish_date = excluded.publish_date, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_news (id, title, excerpt, content, category, author, image_url, status, publish_date, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmtNews = $pdo->prepare($newsSql);
             foreach ($b['news'] as $n) {
                 if (!is_array($n) || empty($n['title'])) continue;
                 $id = mw_clean_text($n['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($n['title'], 200);
-                $content = mw_sanitize_html((string)($n['content'] ?? ''));
-                $imgUrl = mw_safe_import_url((string)($n['imageUrl'] ?? ''));
+                $extractedHtml = mw_extract_embedded_images_to_media((string)($n['content'] ?? ''));
+                $content = mw_sanitize_html($extractedHtml);
+                $rawImgUrl = trim((string)($n['imageUrl'] ?? ''));
+                if ($rawImgUrl !== '' && str_starts_with(strtolower($rawImgUrl), 'data:image/')) {
+                    $imgUrl = mw_store_base64_image_to_media($rawImgUrl) ?? '';
+                } else {
+                    $imgUrl = mw_safe_import_url($rawImgUrl);
+                }
                 if ($imgUrl === '' && preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $content, $im)) {
                     $imgUrl = mw_safe_import_url($im[1]);
                 }
-                $excerpt = mw_clean_text($n['excerpt'] ?? mb_substr(trim(strip_tags($content)), 0, 220, 'UTF-8'), 300);
+                $plainSummary = trim(preg_replace('/\s+/', ' ', strip_tags($content)) ?? '');
+                $excerpt = mw_clean_text(!empty($n['excerpt']) ? $n['excerpt'] : mb_substr($plainSummary, 0, 220, 'UTF-8'), 300);
                 $cat = in_array($n['category'] ?? '', ['Academic', 'Event', 'Alert', 'General'], true) ? $n['category'] : 'General';
                 $status = in_array($n['status'] ?? '', ['Published', 'Draft'], true) ? $n['status'] : 'Published';
                 $author = mw_clean_text($n['author'] ?? 'Admin MAN 2', 80) ?: 'Admin MAN 2';
@@ -351,19 +388,28 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 4. Gallery
         if (is_array($b['gallery'] ?? null)) {
-            $stmtGal = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_gallery (id, title, description, url, category, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)'
-            );
-            if ($overwrite) {
+            if ($shouldClear('gallery')) {
                 $pdo->exec('DELETE FROM site_gallery');
             }
+            $galSql = $overwrite
+                ? 'INSERT INTO site_gallery (id, title, description, url, category, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description, url = excluded.url, category = excluded.category, created_at = excluded.created_at, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_gallery (id, title, description, url, category, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)';
+            $stmtGal = $pdo->prepare($galSql);
             foreach ($b['gallery'] as $g) {
                 if (!is_array($g) || empty($g['url'])) continue;
                 $id = mw_clean_text($g['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($g['title'] ?? 'Dokumentasi Madrasah', 160) ?: 'Dokumentasi Madrasah';
                 $desc = mw_clean_text($g['description'] ?? '', 500);
-                $url = mw_safe_import_url((string)$g['url']);
+                $rawUrl = trim((string)$g['url']);
+                if (str_starts_with(strtolower($rawUrl), 'data:image/')) {
+                    $url = mw_store_base64_image_to_media($rawUrl) ?? '';
+                    if ($url === '') continue;
+                } else {
+                    $url = mw_safe_import_url($rawUrl);
+                }
                 $cat = mw_clean_text($g['category'] ?? 'General', 60) ?: 'General';
                 $created = mw_clean_text($g['uploadedAt'] ?? $g['createdAt'] ?? $now, 40) ?: $now;
                 $stmtGal->execute([$id, $title, $desc, $url, $cat, $created, $now]);
@@ -373,10 +419,16 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 5. Pages
         if (is_array($b['pages'] ?? null)) {
-            $stmtPage = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
+            if ($shouldClear('pages')) {
+                $pdo->exec('DELETE FROM site_pages');
+            }
+            $pageSql = $overwrite
+                ? 'INSERT INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(slug) DO UPDATE SET title = excluded.title, meta_description = excluded.meta_description, cover_image = excluded.cover_image, content = excluded.content, status = excluded.status, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmtPage = $pdo->prepare($pageSql);
             foreach ($b['pages'] as $p) {
                 if (!is_array($p) || empty($p['slug']) || empty($p['title'])) continue;
                 $id = mw_clean_text($p['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
@@ -385,8 +437,14 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
                 if ($slug === '') continue;
                 $title = mw_clean_text($p['title'], 180);
                 $meta = mw_clean_text($p['metaDescription'] ?? '', 300);
-                $cover = mw_safe_import_url((string)($p['coverImage'] ?? ''));
-                $content = mw_sanitize_html((string)($p['content'] ?? ''));
+                $rawCover = trim((string)($p['coverImage'] ?? ''));
+                if ($rawCover !== '' && str_starts_with(strtolower($rawCover), 'data:image/')) {
+                    $cover = mw_store_base64_image_to_media($rawCover) ?? '';
+                } else {
+                    $cover = mw_safe_import_url($rawCover);
+                }
+                $extractedPageHtml = mw_extract_embedded_images_to_media((string)($p['content'] ?? ''));
+                $content = mw_sanitize_html($extractedPageHtml);
                 $status = in_array($p['status'] ?? '', ['Published', 'Draft'], true) ? $p['status'] : 'Published';
                 $stmtPage->execute([$id, $slug, $title, $meta, $cover, $content, $status, $now, $now]);
                 $summary['pages'] += $stmtPage->rowCount();
@@ -395,17 +453,28 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 6. Announcements
         if (is_array($b['announcements'] ?? null)) {
-            $stmtAnn = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_announcements (id, title, description, type, image_url, link_url, link_label, is_active, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
+            if ($shouldClear('announcements')) {
+                $pdo->exec('DELETE FROM site_announcements');
+            }
+            $annSql = $overwrite
+                ? 'INSERT INTO site_announcements (id, title, description, type, image_url, link_url, link_label, is_active, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description, type = excluded.type, image_url = excluded.image_url, link_url = excluded.link_url, link_label = excluded.link_label, is_active = excluded.is_active, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_announcements (id, title, description, type, image_url, link_url, link_label, is_active, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmtAnn = $pdo->prepare($annSql);
             foreach ($b['announcements'] as $a) {
                 if (!is_array($a) || empty($a['title'])) continue;
                 $id = mw_clean_text($a['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();
                 $title = mw_clean_text($a['title'], 180);
                 $desc = mw_clean_text($a['description'] ?? '', 1500);
                 $type = ($a['type'] ?? '') === 'image' ? 'image' : 'announcement';
-                $img = mw_safe_import_url((string)($a['imageUrl'] ?? ''));
+                $rawAnnImg = trim((string)($a['imageUrl'] ?? ''));
+                if ($rawAnnImg !== '' && str_starts_with(strtolower($rawAnnImg), 'data:image/')) {
+                    $img = mw_store_base64_image_to_media($rawAnnImg) ?? '';
+                } else {
+                    $img = mw_safe_import_url($rawAnnImg);
+                }
                 $link = mw_safe_import_url((string)($a['linkUrl'] ?? ''));
                 $linkLabel = mw_clean_text($a['linkLabel'] ?? 'Selengkapnya', 60);
                 $stmtAnn->execute([$id, $title, $desc, $type, $img, $link, $linkLabel, 1, $now, $now]);
@@ -415,13 +484,16 @@ function mw_handle_import_legacy(PDO $pdo, array $admin): void
 
         // 7. Downloads
         if (is_array($b['downloads'] ?? null)) {
-            $stmtDl = $pdo->prepare(
-                'INSERT OR IGNORE INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            if ($overwrite) {
+            if ($shouldClear('downloads')) {
                 $pdo->exec('DELETE FROM site_downloads');
             }
+            $dlSql = $overwrite
+                ? 'INSERT INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description, file_name = excluded.file_name, file_path = excluded.file_path, file_size = excluded.file_size, file_type = excluded.file_type, category = excluded.category, download_count = excluded.download_count, is_published = excluded.is_published, updated_at = excluded.updated_at'
+                : 'INSERT OR IGNORE INTO site_downloads (id, title, description, file_name, stored_name, file_path, file_size, file_type, category, download_count, is_published, uploaded_by, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $stmtDl = $pdo->prepare($dlSql);
             foreach ($b['downloads'] as $d) {
                 if (!is_array($d) || empty($d['title']) || empty($d['filePath'])) continue;
                 $id = mw_clean_text($d['id'] ?? mw_uuid_v4(), 64) ?: mw_uuid_v4();

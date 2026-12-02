@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2, Upload, Edit2, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminDashboardApi } from '../../../lib/adminApi';
+import { resolveAssetUrl } from '../../../lib/api';
 
 export const GallerySectionAdmin: React.FC = () => {
   const [items, setItems] = useState<any[]>([]);
@@ -104,7 +105,7 @@ export const GallerySectionAdmin: React.FC = () => {
           items.map((g) => (
             <div key={g.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden flex flex-col">
               <div className="aspect-video bg-gray-100 overflow-hidden">
-                <img src={g.url} alt={g.title} className="w-full h-full object-cover" />
+                <img src={resolveAssetUrl(g.url)} alt={g.title} className="w-full h-full object-cover" />
               </div>
               <div className="p-3.5 flex items-center justify-between gap-2">
                 <div className="min-w-0">

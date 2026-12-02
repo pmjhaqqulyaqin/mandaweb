@@ -62,6 +62,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [overviewData, setOverviewData] = useState<any>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncVersion, setSyncVersion] = useState(0);
   const autoSyncedRef = useRef(false);
 
   const schoolName = get('school_name') || 'MAN 2 Lombok Timur';
@@ -89,11 +90,10 @@ export const AdminDashboardPage: React.FC = () => {
         if (!silentEmpty || total > 0) {
           toast.success(`Sinkronisasi selesai (${total} item data website dimuat ke dashboard).`);
         }
+        setSyncVersion((v) => v + 1);
         await loadOverview();
       } catch (e: any) {
-        if (!silentEmpty) {
-          toast.error(e?.message || 'Gagal menyinkronkan data publik.');
-        }
+        toast.error(e?.message || 'Gagal menyinkronkan data publik.');
       } finally {
         setSyncing(false);
       }
@@ -275,7 +275,7 @@ export const AdminDashboardPage: React.FC = () => {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
-          {renderSection()}
+          <div key={`${activeTab}-${syncVersion}`}>{renderSection()}</div>
         </main>
       </div>
     </div>

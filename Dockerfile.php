@@ -2,6 +2,13 @@ FROM php:8.3-fpm-alpine
 
 WORKDIR /usr/share/nginx/html/admin-api
 
+# Configure generous upload & import limits for CMS media/legacy sync
+RUN { \
+      echo "post_max_size = 24M"; \
+      echo "upload_max_filesize = 12M"; \
+      echo "memory_limit = 256M"; \
+    } > /usr/local/etc/php/conf.d/mandaweb.ini
+
 # Copy standalone PHP admin backend
 COPY public/admin-api /usr/share/nginx/html/admin-api
 

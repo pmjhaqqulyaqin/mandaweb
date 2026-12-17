@@ -29,6 +29,7 @@ import {
   SplineTrendChart,
   TrendPoint,
 } from './dashboard/DashboardCharts';
+import { AdminConfirmDialog } from './dashboard/AdminPrimitives';
 
 interface OverviewProps {
   data: any;
@@ -40,7 +41,7 @@ interface OverviewProps {
   onRetry?: () => void;
   onSyncLegacy?: (overwrite: boolean) => void;
   onLocalizeMedia?: () => void;
-  onNavigateTab: (tab: string) => void;
+  onNavigateTab: (tab: string, options?: { openCreate?: boolean }) => void;
 }
 
 function toLocalYmd(input: string | Date): string | null {
@@ -99,6 +100,7 @@ export const OverviewSection: React.FC<OverviewProps> = ({
     totalBerita: number;
   } | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(true);
+  const [confirmSyncOpen, setConfirmSyncOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -315,7 +317,7 @@ export const OverviewSection: React.FC<OverviewProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onNavigateTab('news')}
+            onClick={() => onNavigateTab('news', { openCreate: true })}
             className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full mw-grad-cta text-white text-xs font-semibold hover:brightness-105 active:scale-[0.98] transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -457,7 +459,7 @@ export const OverviewSection: React.FC<OverviewProps> = ({
                   key={days}
                   type="button"
                   onClick={() => setTrendRange(days)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
+                  className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
                     trendRange === days
                       ? 'bg-white text-violet-700 shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
@@ -694,16 +696,8 @@ export const OverviewSection: React.FC<OverviewProps> = ({
                 <button
                   type="button"
                   disabled={syncing}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        'Timpa seluruh salinan data CMS mandiri dengan data terbaru dari API publik (/api/*)?'
-                      )
-                    ) {
-                      onSyncLegacy(true);
-                    }
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-full bg-white/18 hover:bg-white/28 border border-white/25 text-white text-[11px] font-semibold disabled:opacity-55 transition-colors"
+                  onClick={() => setConfirmSyncOpen(true)}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 border border-white/25 text-white text-[11px] font-semibold disabled:opacity-55 transition-colors"
                 >
                   Sinkronkan Penuh
                 </button>
@@ -722,6 +716,20 @@ export const OverviewSection: React.FC<OverviewProps> = ({
           )}
         </div>
       </div>
+
+      <AdminConfirmDialog
+        isOpen={confirmSyncOpen}
+        onClose={() => setConfirmSyncOpen(false)}
+        onConfirm={() => {
+          setConfirmSyncOpen(false);
+          onSyncLegacy?.(true);
+        }}
+        title="Sinkronisasi Penuh Data Website"
+        message="Tindakan ini akan menimpa seluruh salinan data CMS mandiri (berita, galeri, halaman, menu, unduhan, popup, pengaturan) dengan data terbaru dari API publik (/api/*). Lanjutkan?"
+        confirmLabel="Ya, Sinkronkan Penuh"
+        tone="primary"
+        loading={syncing}
+      />
     </div>
   );
 };

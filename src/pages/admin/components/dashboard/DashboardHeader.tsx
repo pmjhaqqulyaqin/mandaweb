@@ -103,13 +103,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <img
               src={logoUrl}
               alt={schoolName}
-              className="w-7 h-7 rounded-lg object-contain bg-white border border-indigo-50 p-0.5 shrink-0"
+              className="hidden min-[360px]:block w-7 h-7 rounded-lg object-contain bg-white border border-indigo-50 p-0.5 shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="text-sm font-heading font-bold text-slate-900 truncate leading-tight">
+              <h1 className="text-[13px] sm:text-sm font-heading font-bold text-slate-900 truncate leading-tight">
                 {activeNav.label}
               </h1>
-              <p className="text-[10px] text-slate-500 truncate hidden min-[360px]:block">
+              <p className="text-[10px] text-slate-500 truncate hidden sm:block">
                 {schoolName}
               </p>
             </div>
@@ -134,14 +134,14 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Hapus pencarian"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                className="w-7 h-7 rounded-full flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
 
             {searchFocused && (
-              <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-white/96 backdrop-blur-xl border border-indigo-100 shadow-xl p-2 z-50 max-h-80 overflow-y-auto">
+              <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl bg-white/95 backdrop-blur-xl border border-indigo-100 shadow-xl p-2 z-50 max-h-80 overflow-y-auto">
                 <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   {searchQuery ? `Hasil Pencarian (${searchResults.length})` : 'Navigasi Cepat Menu'}
                 </p>
@@ -241,7 +241,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white/98 backdrop-blur-xl border border-indigo-100 shadow-2xl p-3 z-50 space-y-2.5">
+              <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white/95 backdrop-blur-xl border border-indigo-100 shadow-2xl p-3 z-50 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-heading font-bold text-slate-900">
                     Notifikasi &amp; Aktivitas
@@ -323,7 +323,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-white/98 backdrop-blur-xl border border-indigo-100 shadow-2xl p-2 z-50 space-y-1 text-xs">
+              <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-white/95 backdrop-blur-xl border border-indigo-100 shadow-2xl p-2 z-50 space-y-1 text-xs">
                 <div className="px-3 py-2 border-b border-slate-100">
                   <p className="font-bold text-slate-900 truncate">{user?.fullName}</p>
                   <p className="text-[11px] text-slate-400 truncate">{user?.email || `@${user?.username}`}</p>

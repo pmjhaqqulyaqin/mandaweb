@@ -159,6 +159,25 @@ function mw_handle_dashboard(string $method, string $subPath): void
 
     if (preg_match('#^/dashboard/gallery/([^/]+)$#', $subPath, $m)) {
         $id = $m[1];
+        if ($method === 'PUT') {
+            $b = mw_read_json_body();
+            $title = mw_clean_text($b['title'] ?? '', 160);
+            $url = mw_validate_url((string)($b['url'] ?? ''), true);
+            $description = mw_clean_text($b['description'] ?? '', 500);
+            $category = mw_clean_text($b['category'] ?? 'General', 60) ?: 'General';
+            if ($title === '' || $url === '') {
+                mw_error('Judul dan URL gambar wajib diisi.', 422);
+            }
+            $exists = $pdo->prepare('SELECT id FROM site_gallery WHERE id = ? LIMIT 1');
+            $exists->execute([$id]);
+            if (!$exists->fetch()) {
+                mw_error('Item galeri tidak ditemukan.', 404);
+            }
+            $pdo->prepare('UPDATE site_gallery SET title = ?, description = ?, url = ?, category = ?, updated_at = ? WHERE id = ?')
+                ->execute([$title, $description, $url, $category, mw_now_iso(), $id]);
+            mw_audit_log($admin['id'], $admin['username'], 'GALLERY_UPDATED', 'gallery', $id, $title);
+            mw_json(['message' => 'Foto galeri berhasil diperbarui.']);
+        }
         if ($method === 'DELETE') {
             $stmt = $pdo->prepare('DELETE FROM site_gallery WHERE id = ?');
             $stmt->execute([$id]);
@@ -351,6 +370,30 @@ function mw_handle_dashboard(string $method, string $subPath): void
 
     if (preg_match('#^/dashboard/announcements/([^/]+)$#', $subPath, $m)) {
         $id = $m[1];
+        if ($method === 'PUT') {
+            $b = mw_read_json_body();
+            $title = mw_clean_text($b['title'] ?? '', 180);
+            if ($title === '') {
+                mw_error('Judul pengumuman wajib diisi.', 422);
+            }
+            $type = ($b['type'] ?? '') === 'image' ? 'image' : 'announcement';
+            $desc = mw_clean_text($b['description'] ?? '', 1500);
+            $imageUrl = mw_validate_url((string)($b['imageUrl'] ?? ''), true);
+            $linkUrl = mw_validate_url((string)($b['linkUrl'] ?? ''), true);
+            $linkLabel = mw_clean_text($b['linkLabel'] ?? 'Selengkapnya', 60);
+            $isActive = !isset($b['isActive']) || (bool)$b['isActive'] ? 1 : 0;
+
+            $exists = $pdo->prepare('SELECT id FROM site_announcements WHERE id = ? LIMIT 1');
+            $exists->execute([$id]);
+            if (!$exists->fetch()) {
+                mw_error('Pengumuman tidak ditemukan.', 404);
+            }
+            $pdo->prepare(
+                'UPDATE site_announcements SET title = ?, description = ?, type = ?, image_url = ?, link_url = ?, link_label = ?, is_active = ?, updated_at = ? WHERE id = ?'
+            )->execute([$title, $desc, $type, $imageUrl, $linkUrl, $linkLabel, $isActive, mw_now_iso(), $id]);
+            mw_audit_log($admin['id'], $admin['username'], 'ANNOUNCEMENT_UPDATED', 'announcement', $id, $title);
+            mw_json(['message' => 'Pengumuman popup diperbarui.']);
+        }
         if ($method === 'PATCH') {
             $b = mw_read_json_body();
             $isActive = !empty($b['isActive']) ? 1 : 0;
@@ -419,6 +462,71 @@ function mw_handle_dashboard(string $method, string $subPath): void
 
     if (preg_match('#^/dashboard/downloads/([^/]+)$#', $subPath, $m)) {
         $id = $m[1];
+        if ($method === 'PUT') {
+            $stmt = $pdo->prepare('SELECT stored_name, file_path, file_name, file_size, file_type, is_published FROM site_downloads WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $existing = $stmt->fetch();
+            if (!$existing) {
+                mw_error('Dokumen tidak ditemukan.', 404);
+            }
+
+            $b = mw_read_json_body();
+            $title = mw_clean_text($b['title'] ?? '', 180);
+            if ($title === '') {
+                mw_error('Judul dokumen wajib diisi.', 422);
+            }
+            $category = in_array($b['category'] ?? '', ['pdf_documents', 'project_assets', 'archive'], true) ? $b['category'] : 'pdf_documents';
+            $desc = mw_clean_text($b['description'] ?? '', 400);
+            $isPublished = !isset($b['isPublished']) ? (int)$existing['is_published'] : ((bool)$b['isPublished'] ? 1 : 0);
+
+            $storedName = basename((string)($b['storedName'] ?? ''));
+            $externalPath = trim((string)($b['filePath'] ?? ''));
+            $oldStored = (string)($existing['stored_name'] ?? '');
+            $nextStored = $oldStored;
+            $nextPath = (string)$existing['file_path'];
+            $nextFileName = (string)$existing['file_name'];
+            $nextFileSize = (int)$existing['file_size'];
+            $nextFileType = (string)$existing['file_type'];
+
+            $isNewUpload = $storedName !== '' && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|pdf|docx|xlsx|pptx|zip)$/', $storedName) === 1;
+            if ($isNewUpload) {
+                $nextStored = $storedName;
+                $nextPath = '/admin-api/public/media/' . $storedName;
+                $nextFileName = mw_clean_text($b['fileName'] ?? $storedName, 180) ?: $storedName;
+                $nextFileSize = max(0, (int)($b['fileSize'] ?? 0));
+                $nextFileType = mw_clean_text($b['fileType'] ?? 'pdf', 20) ?: 'pdf';
+            } elseif ($externalPath !== '') {
+                $validExt = mw_validate_url($externalPath, true);
+                if ($validExt === '') {
+                    mw_error('URL atau path dokumen tidak valid.', 422);
+                }
+                if ($validExt !== $nextPath) {
+                    $nextStored = '';
+                }
+                $nextPath = $validExt;
+                $nextFileName = mw_clean_text($b['fileName'] ?? basename($validExt), 180) ?: basename($validExt);
+                $nextFileSize = max(0, (int)($b['fileSize'] ?? $nextFileSize));
+                $nextFileType = mw_clean_text($b['fileType'] ?? $nextFileType, 20) ?: 'pdf';
+            }
+
+            $pdo->prepare(
+                'UPDATE site_downloads SET title = ?, description = ?, file_name = ?, stored_name = ?, file_path = ?, file_size = ?, file_type = ?, category = ?, is_published = ?, updated_at = ? WHERE id = ?'
+            )->execute([$title, $desc, $nextFileName, $nextStored, $nextPath, $nextFileSize, $nextFileType, $category, $isPublished, mw_now_iso(), $id]);
+
+            if ($oldStored !== '' && $oldStored !== $nextStored && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|gif|pdf|docx|xlsx|pptx|zip|apk)$/', $oldStored)) {
+                $refStmt = $pdo->prepare('SELECT COUNT(*) FROM site_downloads WHERE stored_name = ?');
+                $refStmt->execute([$oldStored]);
+                if ((int)$refStmt->fetchColumn() === 0) {
+                    $oldPath = mw_data_dir() . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $oldStored;
+                    if (is_file($oldPath)) {
+                        @unlink($oldPath);
+                    }
+                }
+            }
+
+            mw_audit_log($admin['id'], $admin['username'], 'DOWNLOAD_UPDATED', 'download', $id, $title);
+            mw_json(['message' => 'Dokumen unduhan diperbarui.']);
+        }
         if ($method === 'DELETE') {
             $stmt = $pdo->prepare('SELECT stored_name FROM site_downloads WHERE id = ?');
             $stmt->execute([$id]);

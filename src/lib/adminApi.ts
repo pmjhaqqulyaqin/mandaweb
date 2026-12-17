@@ -144,6 +144,7 @@ export const adminDashboardApi = {
   // Gallery
   listGallery: () => adminFetch<any[]>('/dashboard/gallery'),
   createGallery: (data: any) => adminFetch<any>('/dashboard/gallery', { method: 'POST', data }),
+  updateGallery: (id: string, data: any) => adminFetch<any>(`/dashboard/gallery/${encodeURIComponent(id)}`, { method: 'PUT', data }),
   deleteGallery: (id: string) => adminFetch<any>(`/dashboard/gallery/${encodeURIComponent(id)}`, { method: 'DELETE', data: {} }),
   // Pages
   listPages: () => adminFetch<any[]>('/dashboard/pages'),
@@ -158,6 +159,7 @@ export const adminDashboardApi = {
   // Announcements
   listAnnouncements: () => adminFetch<any[]>('/dashboard/announcements'),
   createAnnouncement: (data: any) => adminFetch<any>('/dashboard/announcements', { method: 'POST', data }),
+  updateAnnouncement: (id: string, data: any) => adminFetch<any>(`/dashboard/announcements/${encodeURIComponent(id)}`, { method: 'PUT', data }),
   toggleAnnouncement: (id: string, isActive: boolean) =>
     adminFetch<any>(`/dashboard/announcements/${encodeURIComponent(id)}`, { method: 'PATCH', data: { isActive } }),
   deleteAnnouncement: (id: string) =>
@@ -165,6 +167,7 @@ export const adminDashboardApi = {
   // Downloads
   listDownloads: () => adminFetch<any[]>('/dashboard/downloads'),
   createDownload: (data: any) => adminFetch<any>('/dashboard/downloads', { method: 'POST', data }),
+  updateDownload: (id: string, data: any) => adminFetch<any>(`/dashboard/downloads/${encodeURIComponent(id)}`, { method: 'PUT', data }),
   deleteDownload: (id: string) => adminFetch<any>(`/dashboard/downloads/${encodeURIComponent(id)}`, { method: 'DELETE', data: {} }),
   // Contacts
   listContacts: () => adminFetch<any[]>('/dashboard/contacts'),

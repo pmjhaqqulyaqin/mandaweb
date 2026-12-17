@@ -1,10 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Save, Calendar, Users, Upload, GraduationCap } from 'lucide-react';
+import { Plus, Trash2, Save, Calendar, Users, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminDashboardApi } from '../../../lib/adminApi';
+import {
+  AdminBadge,
+  AdminButton,
+  AdminConfirmDialog,
+  AdminErrorCard,
+  AdminField,
+  AdminGlassCard,
+  AdminIconButton,
+  AdminMediaField,
+  AdminModal,
+  AdminPageHeader,
+  AdminSkeleton,
+  AdminToggle,
+} from './dashboard/AdminPrimitives';
+
+function toDateTimeLocal(val?: string): string {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export const PpdbSectionAdmin: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [namaSistem, setNamaSistem] = useState('SIMPMB 2026');
@@ -18,37 +41,37 @@ export const PpdbSectionAdmin: React.FC = () => {
   const [jalur, setJalur] = useState<any[]>([]);
   const [kontakPanitia, setKontakPanitia] = useState<{ nama: string; noHp: string }[]>([]);
 
-  useEffect(() => {
-    adminDashboardApi
-      .getPpdb()
-      .then((d) => {
-        if (!d) return;
-        setNamaSistem(d.namaSistem || 'SIMPMB 2026');
-        setTahunAjaran(d.tahunAjaran || '2026/2027');
-        setIsActive(Boolean(d.isActive ?? true));
-        setTanggalPengumuman(d.tanggalPengumuman || '');
-        setBatasDaftarUlang(d.batasDaftarUlang || '');
-        setNomorSk(d.nomorSk || '');
-        setNamaSk(d.namaSk || '');
-        setBrosurUrl(d.brosurUrl || '');
-        setJalur(Array.isArray(d.jalur) ? d.jalur : []);
-        setKontakPanitia(Array.isArray(d.kontakPanitia) ? d.kontakPanitia : []);
-      })
-      .catch((e) => toast.error(e.message || 'Gagal memuat pengaturan PPDB'))
-      .finally(() => setLoading(false));
+  const [brosurLightbox, setBrosurLightbox] = useState<string | null>(null);
+  const [confirmRemoveJalurIdx, setConfirmRemoveJalurIdx] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const d = await adminDashboardApi.getPpdb();
+      if (!d) return;
+      setNamaSistem(d.namaSistem || 'SIMPMB 2026');
+      setTahunAjaran(d.tahunAjaran || '2026/2027');
+      setIsActive(Boolean(d.isActive ?? true));
+      setTanggalPengumuman(d.tanggalPengumuman || '');
+      setBatasDaftarUlang(d.batasDaftarUlang || '');
+      setNomorSk(d.nomorSk || '');
+      setNamaSk(d.namaSk || '');
+      setBrosurUrl(d.brosurUrl || '');
+      setJalur(Array.isArray(d.jalur) ? d.jalur : []);
+      setKontakPanitia(Array.isArray(d.kontakPanitia) ? d.kontakPanitia : []);
+    } catch (e: any) {
+      const msg = e?.message || 'Gagal memuat pengaturan PPDB / PMB.';
+      setLoadError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const handleUploadBrosur = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const res = await adminDashboardApi.uploadFile(file, 'image');
-      setBrosurUrl(res.publicUrl);
-      toast.success('Brosur PPDB berhasil diunggah');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal mengunggah brosur');
-    }
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const addJalur = () => {
     setJalur((prev) => [
@@ -87,158 +110,415 @@ export const PpdbSectionAdmin: React.FC = () => {
         jalur,
         kontakPanitia,
       });
-      toast.success('Pengaturan Info PPDB / PMB berhasil disimpan');
+      toast.success('Pengaturan Info PPDB / PMB berhasil disimpan.');
     } catch (err: any) {
-      toast.error(err.message || 'Gagal menyimpan info PPDB');
+      toast.error(err?.message || 'Gagal menyimpan info PPDB.');
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return <p className="p-8 text-center text-xs text-gray-400">Memuat data PPDB / PMB...</p>;
-  }
+  const totalKuota = jalur.reduce((sum, j) => sum + Number(j.kuota || 0), 0);
+
+  if (loading) return <AdminSkeleton rows={5} />;
+  if (loadError) return <AdminErrorCard message={loadError} onRetry={load} />;
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-heading font-bold text-gray-900 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-emerald-700" />
-            Kelola Info PPDB / PMB (/ppdb)
-          </h2>
-          <p className="text-xs text-gray-500">
-            Atur informasi jalur pendaftaran, brosur, jadwal pengumuman, dan kontak panitia PMB.
-          </p>
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? 'Menyimpan...' : 'Simpan Pengaturan PPDB'}
-        </button>
-      </div>
+    <form onSubmit={handleSave} className="space-y-4">
+      <AdminPageHeader
+        title="Kelola Info PPDB / PMB (/ppdb)"
+        description="Atur informasi jalur pendaftaran, brosur, jadwal pengumuman, SK, dan kontak panitia PMB."
+        icon={GraduationCap}
+        tintBg="bg-emerald-100/80 text-emerald-700"
+        badge={
+          <AdminBadge tone={isActive ? 'emerald' : 'slate'}>
+            {isActive ? 'Aktif' : 'Nonaktif'}
+          </AdminBadge>
+        }
+        action={
+          <AdminButton type="submit" disabled={saving}>
+            <Save className="w-4 h-4" />
+            {saving ? 'Menyimpan...' : 'Simpan Pengaturan PPDB'}
+          </AdminButton>
+        }
+      />
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Nama Sistem PMB</label>
-          <input type="text" value={namaSistem} onChange={(e) => setNamaSistem(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Tahun Ajaran</label>
-          <input type="text" value={tahunAjaran} onChange={(e) => setTahunAjaran(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Status Popup & Halaman PMB</label>
-          <select value={isActive ? 'true' : 'false'} onChange={(e) => setIsActive(e.target.value === 'true')} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 bg-white">
-            <option value="true">Aktif (Ditampilkan)</option>
-            <option value="false">Nonaktif</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Tanggal Pengumuman (ISO / YYYY-MM-DD)</label>
-          <input type="text" value={tanggalPengumuman} onChange={(e) => setTanggalPengumuman(e.target.value)} placeholder="2026-06-02T02:00:00.000Z" className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 font-mono" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Batas Daftar Ulang</label>
-          <input type="text" value={batasDaftarUlang} onChange={(e) => setBatasDaftarUlang(e.target.value)} placeholder="2026-06-09T06:30:00.000Z" className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 font-mono" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Nomor SK Kelulusan</label>
-          <input type="text" value={nomorSk} onChange={(e) => setNomorSk(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
-        </div>
-        <div className="md:col-span-2">
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Judul / Perihal SK</label>
-          <input type="text" value={namaSk} onChange={(e) => setNamaSk(e.target.value)} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Brosur PMB (URL / Upload)</label>
-          <div className="flex flex-wrap sm:flex-nowrap gap-2">
-            <input type="text" value={brosurUrl} onChange={(e) => setBrosurUrl(e.target.value)} className="min-w-0 flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200" />
-            <label className="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold cursor-pointer shrink-0">
-              <Upload className="w-4 h-4" />
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleUploadBrosur} />
-            </label>
+      {/* Bento Ringkasan Cepat PMB */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'Tahun Ajaran', value: tahunAjaran || '-', cls: 'bg-violet-50/85 text-violet-700' },
+          { label: 'Jalur Dibuka', value: `${jalur.filter((j) => j.isActive !== false).length} / ${jalur.length}`, cls: 'bg-sky-50/85 text-sky-700' },
+          { label: 'Total Daya Tampung', value: `${totalKuota} Kursi`, cls: 'bg-emerald-50/85 text-emerald-700' },
+          { label: 'Kontak Panitia', value: `${kontakPanitia.length} Orang`, cls: 'bg-orange-50/85 text-orange-700' },
+        ].map((stat) => (
+          <div key={stat.label} className={`mw-glass-card rounded-2xl p-3.5 ${stat.cls}`}>
+            <p className="text-[11px] font-semibold opacity-80 truncate">{stat.label}</p>
+            <p className="text-base sm:text-lg font-heading font-bold tabular-nums mt-0.5 truncate">
+              {stat.value}
+            </p>
           </div>
-        </div>
+        ))}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-heading font-bold text-gray-900 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-emerald-600" />
-            Daftar Jalur Pendaftaran
-          </h3>
-          <button type="button" onClick={addJalur} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100">
-            <Plus className="w-3.5 h-3.5" /> Tambah Jalur
-          </button>
+      {/* Pengaturan Umum PPDB */}
+      <AdminGlassCard className="space-y-4">
+        <div className="pb-2.5 border-b border-indigo-100/80">
+          <h3 className="text-sm font-heading font-bold text-slate-900">Informasi Umum &amp; Brosur</h3>
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <AdminField label="Nama Sistem PMB" htmlFor="ppdb-nama-sistem">
+            <input
+              id="ppdb-nama-sistem"
+              type="text"
+              value={namaSistem}
+              onChange={(e) => setNamaSistem(e.target.value)}
+              className="mw-input"
+            />
+          </AdminField>
+
+          <AdminField label="Tahun Ajaran" htmlFor="ppdb-tahun-ajaran">
+            <input
+              id="ppdb-tahun-ajaran"
+              type="text"
+              value={tahunAjaran}
+              onChange={(e) => setTahunAjaran(e.target.value)}
+              className="mw-input"
+            />
+          </AdminField>
+
+          <AdminField label="Status Popup & Halaman PMB" htmlFor="ppdb-is-active">
+            <select
+              id="ppdb-is-active"
+              value={isActive ? 'true' : 'false'}
+              onChange={(e) => setIsActive(e.target.value === 'true')}
+              className="mw-input"
+            >
+              <option value="true">Aktif (Ditampilkan)</option>
+              <option value="false">Nonaktif</option>
+            </select>
+          </AdminField>
+
+          <AdminField
+            label="Tanggal Pengumuman Kelulusan"
+            htmlFor="ppdb-tgl-pengumuman"
+            helperText="Pilih lewat pemilih tanggal atau tulis format ISO."
+            rightSlot={
+              <input
+                type="datetime-local"
+                aria-label="Pemilih tanggal pengumuman"
+                value={toDateTimeLocal(tanggalPengumuman)}
+                onChange={(e) =>
+                  setTanggalPengumuman(e.target.value ? new Date(e.target.value).toISOString() : '')
+                }
+                className="text-[10px] text-violet-700 bg-violet-50 px-2 py-0.5 rounded-lg border border-violet-100 max-w-[140px]"
+              />
+            }
+          >
+            <input
+              id="ppdb-tgl-pengumuman"
+              type="text"
+              value={tanggalPengumuman}
+              onChange={(e) => setTanggalPengumuman(e.target.value)}
+              placeholder="2026-06-02T02:00:00.000Z"
+              className="mw-input font-mono text-xs"
+            />
+          </AdminField>
+
+          <AdminField
+            label="Batas Daftar Ulang"
+            htmlFor="ppdb-batas-daftar"
+            rightSlot={
+              <input
+                type="datetime-local"
+                aria-label="Pemilih batas daftar ulang"
+                value={toDateTimeLocal(batasDaftarUlang)}
+                onChange={(e) =>
+                  setBatasDaftarUlang(e.target.value ? new Date(e.target.value).toISOString() : '')
+                }
+                className="text-[10px] text-violet-700 bg-violet-50 px-2 py-0.5 rounded-lg border border-violet-100 max-w-[140px]"
+              />
+            }
+          >
+            <input
+              id="ppdb-batas-daftar"
+              type="text"
+              value={batasDaftarUlang}
+              onChange={(e) => setBatasDaftarUlang(e.target.value)}
+              placeholder="2026-06-09T06:30:00.000Z"
+              className="mw-input font-mono text-xs"
+            />
+          </AdminField>
+
+          <AdminField label="Nomor SK Kelulusan" htmlFor="ppdb-nomor-sk">
+            <input
+              id="ppdb-nomor-sk"
+              type="text"
+              value={nomorSk}
+              onChange={(e) => setNomorSk(e.target.value)}
+              className="mw-input"
+            />
+          </AdminField>
+
+          <AdminField label="Judul / Perihal SK" htmlFor="ppdb-nama-sk" className="md:col-span-2">
+            <input
+              id="ppdb-nama-sk"
+              type="text"
+              value={namaSk}
+              onChange={(e) => setNamaSk(e.target.value)}
+              className="mw-input"
+            />
+          </AdminField>
+
+          <AdminMediaField
+            label="Brosur PMB (URL / Upload)"
+            value={brosurUrl}
+            onChange={setBrosurUrl}
+            onPreviewClick={(src) => setBrosurLightbox(src)}
+          />
+        </div>
+      </AdminGlassCard>
+
+      {/* Daftar Jalur Pendaftaran */}
+      <AdminGlassCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-indigo-100/80">
+          <h3 className="text-sm font-heading font-bold text-slate-900 flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-violet-600" />
+            Daftar Jalur Pendaftaran ({jalur.length})
+          </h3>
+          <AdminButton type="button" variant="ghost" onClick={addJalur}>
+            <Plus className="w-4 h-4" />
+            Tambah Jalur
+          </AdminButton>
+        </div>
+
         {jalur.length === 0 ? (
-          <p className="text-xs text-gray-400">Belum ada jalur pendaftaran.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">
+            Belum ada jalur pendaftaran. Klik Tambah Jalur untuk membuat jalur baru.
+          </p>
         ) : (
           <div className="space-y-4">
             {jalur.map((j, idx) => (
-              <div key={j.id || idx} className="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-                    <input type="text" value={j.namaJalur || ''} onChange={(e) => updateJalur(idx, 'namaJalur', e.target.value)} placeholder="REGULER / PRESTASI" className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 bg-white" />
-                    <input type="number" value={j.kuota ?? 0} onChange={(e) => updateJalur(idx, 'kuota', Number(e.target.value))} placeholder="Kuota" className="px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white" />
-                    <input type="number" value={j.nilaiMinimum ?? 0} onChange={(e) => updateJalur(idx, 'nilaiMinimum', Number(e.target.value))} placeholder="Min. Nilai" className="px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white" />
+              <div key={j.id || idx} className="mw-subcard p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-50">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 text-xs font-bold flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <span className="text-xs font-heading font-bold text-slate-800">
+                      {j.namaJalur || 'Jalur Tanpa Nama'}
+                    </span>
+                    <AdminBadge tone={j.isActive !== false ? 'emerald' : 'slate'}>
+                      {j.isActive !== false ? 'Aktif' : 'Nonaktif'}
+                    </AdminBadge>
                   </div>
-                  <button type="button" onClick={() => setJalur((p) => p.filter((_, i) => i !== idx))} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg">
+                  <AdminIconButton
+                    type="button"
+                    tone="danger"
+                    onClick={() => setConfirmRemoveJalurIdx(idx)}
+                    aria-label="Hapus jalur pendaftaran"
+                    title="Hapus Jalur"
+                  >
                     <Trash2 className="w-4 h-4" />
-                  </button>
+                  </AdminIconButton>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="text" value={j.jadwalBuka || ''} onChange={(e) => updateJalur(idx, 'jadwalBuka', e.target.value)} placeholder="Jadwal Buka (ISO)" className="px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white font-mono" />
-                  <input type="text" value={j.jadwalTutup || ''} onChange={(e) => updateJalur(idx, 'jadwalTutup', e.target.value)} placeholder="Jadwal Tutup (ISO)" className="px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white font-mono" />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <AdminField label="Nama Jalur">
+                    <input
+                      type="text"
+                      value={j.namaJalur || ''}
+                      onChange={(e) => updateJalur(idx, 'namaJalur', e.target.value)}
+                      placeholder="REGULER / PRESTASI"
+                      className="mw-input font-bold"
+                    />
+                  </AdminField>
+
+                  <AdminField label="Kuota (Kursi)">
+                    <input
+                      type="number"
+                      value={j.kuota ?? 0}
+                      onChange={(e) => updateJalur(idx, 'kuota', Number(e.target.value))}
+                      className="mw-input"
+                    />
+                  </AdminField>
+
+                  <AdminField label="Nilai Minimum">
+                    <input
+                      type="number"
+                      value={j.nilaiMinimum ?? 0}
+                      onChange={(e) => updateJalur(idx, 'nilaiMinimum', Number(e.target.value))}
+                      className="mw-input"
+                    />
+                  </AdminField>
+
+                  <AdminField label="Status Jalur">
+                    <AdminToggle
+                      checked={j.isActive !== false}
+                      onChange={(next) => updateJalur(idx, 'isActive', next)}
+                      label={j.isActive !== false ? 'Jalur Dibuka' : 'Ditutup'}
+                    />
+                  </AdminField>
                 </div>
-                <input type="text" value={j.deskripsi || ''} onChange={(e) => updateJalur(idx, 'deskripsi', e.target.value)} placeholder="Deskripsi singkat jalur" className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white" />
-                <input type="text" value={j.persyaratan || ''} onChange={(e) => updateJalur(idx, 'persyaratan', e.target.value)} placeholder="Persyaratan (pisahkan dengan titik koma ;)" className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-200 bg-white" />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <AdminField label="Jadwal Buka (YYYY-MM-DD / ISO)">
+                    <input
+                      type="text"
+                      value={j.jadwalBuka || ''}
+                      onChange={(e) => updateJalur(idx, 'jadwalBuka', e.target.value)}
+                      placeholder="2026-03-01"
+                      className="mw-input font-mono text-xs"
+                    />
+                  </AdminField>
+                  <AdminField label="Jadwal Tutup (YYYY-MM-DD / ISO)">
+                    <input
+                      type="text"
+                      value={j.jadwalTutup || ''}
+                      onChange={(e) => updateJalur(idx, 'jadwalTutup', e.target.value)}
+                      placeholder="2026-04-15"
+                      className="mw-input font-mono text-xs"
+                    />
+                  </AdminField>
+                </div>
+
+                <AdminField label="Deskripsi Singkat Jalur">
+                  <input
+                    type="text"
+                    value={j.deskripsi || ''}
+                    onChange={(e) => updateJalur(idx, 'deskripsi', e.target.value)}
+                    placeholder="Penjelasan singkat kriteria & sasaran jalur"
+                    className="mw-input"
+                  />
+                </AdminField>
+
+                <AdminField
+                  label="Daftar Persyaratan"
+                  helperText="Pisahkan setiap poin syarat dengan tanda titik koma (;)."
+                >
+                  <input
+                    type="text"
+                    value={j.persyaratan || ''}
+                    onChange={(e) => updateJalur(idx, 'persyaratan', e.target.value)}
+                    placeholder="SKL/Ijazah;Kartu Keluarga;Akta Kelahiran"
+                    className="mw-input"
+                  />
+                </AdminField>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </AdminGlassCard>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-heading font-bold text-gray-900 flex items-center gap-2">
-            <Users className="w-4 h-4 text-emerald-600" />
-            Kontak Panitia PMB
+      {/* Kontak Panitia */}
+      <AdminGlassCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-indigo-100/80">
+          <h3 className="text-sm font-heading font-bold text-slate-900 flex items-center gap-2">
+            <Users className="w-4 h-4 text-sky-600" />
+            Kontak Panitia PMB ({kontakPanitia.length})
           </h3>
-          <button
+          <AdminButton
             type="button"
+            variant="ghost"
             onClick={() => setKontakPanitia((p) => [...p, { nama: '', noHp: '' }])}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100"
           >
-            <Plus className="w-3.5 h-3.5" /> Tambah Panitia
-          </button>
+            <Plus className="w-4 h-4" />
+            Tambah Panitia
+          </AdminButton>
         </div>
-        {kontakPanitia.map((k, idx) => (
-          <div key={idx} className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
-            <input
-              type="text"
-              placeholder="Nama Panitia"
-              value={k.nama}
-              onChange={(e) => setKontakPanitia((p) => p.map((x, i) => (i === idx ? { ...x, nama: e.target.value } : x)))}
-              className="min-w-0 flex-1 px-3 py-2 text-xs rounded-xl border border-gray-200"
-            />
-            <input
-              type="text"
-              placeholder="No. WhatsApp (08...)"
-              value={k.noHp}
-              onChange={(e) => setKontakPanitia((p) => p.map((x, i) => (i === idx ? { ...x, noHp: e.target.value } : x)))}
-              className="w-full sm:w-44 px-3 py-2 text-xs rounded-xl border border-gray-200 font-mono"
-            />
-            <button type="button" onClick={() => setKontakPanitia((p) => p.filter((_, i) => i !== idx))} className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0" aria-label="Hapus kontak panitia">
-              <Trash2 className="w-4 h-4" />
-            </button>
+
+        {kontakPanitia.length === 0 ? (
+          <p className="text-xs text-slate-400 py-3 text-center">Belum ada kontak panitia PMB.</p>
+        ) : (
+          <div className="space-y-3">
+            {kontakPanitia.map((k, idx) => (
+              <div
+                key={idx}
+                className="mw-subcard p-3 flex flex-col sm:flex-row sm:items-end gap-2.5"
+              >
+                <AdminField label={`Nama Panitia #${idx + 1}`} className="flex-1">
+                  <input
+                    type="text"
+                    placeholder="Nama Panitia"
+                    value={k.nama}
+                    onChange={(e) =>
+                      setKontakPanitia((p) =>
+                        p.map((x, i) => (i === idx ? { ...x, nama: e.target.value } : x))
+                      )
+                    }
+                    className="mw-input"
+                  />
+                </AdminField>
+                <AdminField label="No. WhatsApp" className="w-full sm:w-52">
+                  <input
+                    type="text"
+                    placeholder="0818..."
+                    value={k.noHp}
+                    onChange={(e) =>
+                      setKontakPanitia((p) =>
+                        p.map((x, i) => (i === idx ? { ...x, noHp: e.target.value } : x))
+                      )
+                    }
+                    className="mw-input font-mono text-xs"
+                  />
+                </AdminField>
+                <AdminIconButton
+                  type="button"
+                  tone="danger"
+                  onClick={() => setKontakPanitia((p) => p.filter((_, i) => i !== idx))}
+                  aria-label="Hapus kontak panitia"
+                  title="Hapus Panitia"
+                  className="self-end"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </AdminIconButton>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
+      </AdminGlassCard>
+
+      {/* Bottom Sticky Save Bar */}
+      <AdminGlassCard className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-slate-500">
+          Pastikan menekan tombol simpan setelah menambah atau mengubah jalur/panitia PMB.
+        </p>
+        <AdminButton type="submit" disabled={saving}>
+          <Save className="w-4 h-4" />
+          {saving ? 'Menyimpan...' : 'Simpan Pengaturan PPDB'}
+        </AdminButton>
+      </AdminGlassCard>
+
+      <AdminModal
+        isOpen={Boolean(brosurLightbox)}
+        onClose={() => setBrosurLightbox(null)}
+        title="Pratinjau Brosur PMB"
+        maxWidthClass="sm:max-w-xl"
+      >
+        {brosurLightbox && (
+          <img
+            src={brosurLightbox}
+            alt="Brosur PMB"
+            className="w-full max-h-[65vh] object-contain rounded-2xl bg-slate-50"
+          />
+        )}
+      </AdminModal>
+
+      <AdminConfirmDialog
+        isOpen={confirmRemoveJalurIdx !== null}
+        onClose={() => setConfirmRemoveJalurIdx(null)}
+        onConfirm={() => {
+          if (confirmRemoveJalurIdx !== null) {
+            setJalur((p) => p.filter((_, i) => i !== confirmRemoveJalurIdx));
+          }
+          setConfirmRemoveJalurIdx(null);
+        }}
+        title="Hapus Jalur Pendaftaran?"
+        message={`Jalur "${
+          confirmRemoveJalurIdx !== null ? jalur[confirmRemoveJalurIdx]?.namaJalur || '' : ''
+        }" akan dihapus dari daftar (belum permanen sebelum Anda menekan Simpan Pengaturan PPDB).`}
+        confirmLabel="Hapus Baris"
+      />
     </form>
   );
 };

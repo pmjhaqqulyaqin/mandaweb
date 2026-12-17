@@ -185,7 +185,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       data-mobile-bottom-nav="true"
       className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 pointer-events-none"
     >
-      <div className="pointer-events-auto max-w-md mx-auto rounded-[22px] bg-white/92 backdrop-blur-xl border border-white shadow-[0_-8px_30px_rgba(99,102,241,0.16)] px-1.5 py-1.5 grid grid-cols-5 gap-1">
+      <div className="pointer-events-auto max-w-md mx-auto rounded-[22px] bg-white/90 backdrop-blur-xl border border-white shadow-[0_-8px_30px_rgba(99,102,241,0.16)] px-1.5 py-1.5 grid grid-cols-5 gap-1">
         {primaryTabs.map((t) => {
           const item = ADMIN_NAV_ITEMS.find((n) => n.id === t.id)!;
           const Icon = item.icon;

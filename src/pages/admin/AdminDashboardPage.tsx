@@ -49,6 +49,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [openCreateSignal, setOpenCreateSignal] = useState(0);
   const autoSyncedRef = useRef(false);
 
   const schoolName = get('school_name') || 'MAN 2 Lombok Timur';
@@ -65,9 +66,12 @@ export const AdminDashboardPage: React.FC = () => {
   }, [location.pathname]);
 
   const selectTab = useCallback(
-    (nextTab: AdminTabId | string) => {
+    (nextTab: AdminTabId | string, options?: { openCreate?: boolean }) => {
       const valid: AdminTabId = isValidAdminTab(nextTab) ? nextTab : 'overview';
       setActiveTabState(valid);
+      if (options?.openCreate) {
+        setOpenCreateSignal((v) => v + 1);
+      }
       const targetPath = valid === 'overview' ? '/dashboard' : `/dashboard/${valid}`;
       if (location.pathname !== targetPath) {
         navigate(targetPath);
@@ -187,7 +191,7 @@ export const AdminDashboardPage: React.FC = () => {
           />
         );
       case 'news':
-        return <NewsSectionAdmin />;
+        return <NewsSectionAdmin openCreateSignal={openCreateSignal} />;
       case 'gallery':
         return <GallerySectionAdmin />;
       case 'pages':

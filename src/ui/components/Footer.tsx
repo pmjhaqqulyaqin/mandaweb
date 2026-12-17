@@ -69,6 +69,7 @@ export const Footer = ({
     { label: 'Sejarah Singkat', to: '/page/sejarah' },
     { label: 'Berita & Pengumuman', to: '/news' },
     { label: 'Galeri Kegiatan', to: '/gallery' },
+    { label: 'Keluarga Besar Alumni', to: '/alumni' },
     { label: 'Tim Pengembang Website', to: '/page/tim-pengembang' },
   ];
 

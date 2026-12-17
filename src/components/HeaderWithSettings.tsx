@@ -23,7 +23,17 @@ export const HeaderWithSettings = () => {
   const buildMenuTree = (menuList: any[]) => {
     const map = new Map();
     const roots: any[] = [];
-    menuList.forEach((m) => map.set(m.id, { ...m, children: [] }));
+    menuList.forEach((m) => {
+      const lowerLabel = String(m.label || '').trim().toLowerCase();
+      const rawUrl = String(m.url || '').trim();
+      const normalizedUrl =
+        (lowerLabel === 'alumni' &&
+          (rawUrl === '/news?kategori=Kegiatan' || rawUrl === '#' || rawUrl === '')) ||
+        rawUrl.includes('/alumni-public')
+          ? '/alumni'
+          : m.url;
+      map.set(m.id, { ...m, url: normalizedUrl, children: [] });
+    });
     menuList.forEach((m) => {
       if (!m.isActive) return;
       if (m.parentId) {

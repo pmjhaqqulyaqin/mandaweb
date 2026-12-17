@@ -12,6 +12,7 @@ const NewsPage = React.lazy(() => import('./pages/NewsPage').then(m => ({ defaul
 const NewsDetailPage = React.lazy(() => import('./pages/NewsDetailPage').then(m => ({ default: m.NewsDetailPage })));
 const GalleryPage = React.lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
 const DynamicPage = React.lazy(() => import('./pages/DynamicPage').then(m => ({ default: m.DynamicPage })));
+const AlumniPage = React.lazy(() => import('./pages/alumni/AlumniPage').then(m => ({ default: m.AlumniPage })));
 const PPDBInfoPage = React.lazy(() => import('./pages/ppdb/PPDBInfoPage').then(m => ({ default: m.PPDBInfoPage })));
 const MaintenancePage = React.lazy(() => import('./pages/MaintenancePage').then(m => ({ default: m.MaintenancePage })));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
@@ -69,6 +70,9 @@ function AppRoutes() {
           } />
           <Route path="/ppdb" element={
             <MaintenanceGuard><PPDBInfoPage /></MaintenanceGuard>
+          } />
+          <Route path="/alumni" element={
+            <MaintenanceGuard><AlumniPage /></MaintenanceGuard>
           } />
 
           {/* ━━ Maintenance Page (direct access) ━━ */}

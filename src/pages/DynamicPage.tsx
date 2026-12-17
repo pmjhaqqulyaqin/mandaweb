@@ -62,6 +62,10 @@ export const DynamicPage = () => {
 
   if (!slug) return <RouterNavigate to="/" replace />;
 
+  if (slug === 'alumni') {
+    return <RouterNavigate to="/alumni" replace />;
+  }
+
   if (slug === 'unduhan') {
     return (
       <div className="min-h-screen bg-[#F6F7F2] dark:bg-background-dark flex flex-col">

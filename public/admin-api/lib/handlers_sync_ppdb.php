@@ -252,7 +252,7 @@ function mw_safe_import_url(string $raw): string
         return '/';
     }
     if (str_contains($clean, '/alumni-public')) {
-        return '/news?kategori=Kegiatan';
+        return '/alumni';
     }
     if (str_contains($clean, '/page/cetak-kartu-pelajar')) {
         return '/page/layanan';

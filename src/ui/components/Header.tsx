@@ -14,6 +14,7 @@ import {
   User,
   Grid,
   Newspaper,
+  GraduationCap,
 } from 'lucide-react';
 import { resolveAssetUrl } from '@/lib/api';
 
@@ -142,6 +143,7 @@ export const Header = ({
     { label: 'Beranda', to: '/', icon: <HomeIcon className="w-4 h-4" /> },
     { label: 'Profil', to: '/page/sambutan-kepala-madrasah', icon: <User className="w-4 h-4" /> },
     { label: 'Berita', to: '/news', icon: <Newspaper className="w-4 h-4" /> },
+    { label: 'Alumni', to: '/alumni', icon: <GraduationCap className="w-4 h-4" /> },
     { label: 'Layanan', to: '/page/layanan', icon: <Grid className="w-4 h-4" /> },
   ];
 

@@ -178,9 +178,32 @@ function mw_migrate_schema(PDO $pdo): void
             applied_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS alumni_submissions (
+            id TEXT PRIMARY KEY,
+            submission_type TEXT NOT NULL DEFAULT 'update',
+            full_name TEXT NOT NULL,
+            grad_year TEXT NOT NULL,
+            entry_year TEXT,
+            program TEXT,
+            city TEXT,
+            activity_status TEXT,
+            institution_or_company TEXT,
+            email TEXT NOT NULL,
+            phone TEXT,
+            contribution_interest TEXT,
+            message TEXT,
+            consent_given INTEGER NOT NULL DEFAULT 1,
+            allow_story_contact INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending',
+            ip_address TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_news_status_date ON site_news(status, publish_date DESC);
         CREATE INDEX IF NOT EXISTS idx_pages_slug ON site_pages(slug);
         CREATE INDEX IF NOT EXISTS idx_contacts_status ON contact_messages(status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_alumni_submissions_status ON alumni_submissions(status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
     ");
 

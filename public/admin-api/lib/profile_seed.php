@@ -194,56 +194,112 @@ function mw_seed_default_profile_pages(PDO $pdo, string $now): void
     }
 }
 
+function mw_seed_alumni_cms_page(PDO $pdo, string $now): void
+{
+    $alumniHtml = <<<'HTML'
+<h2>Tentang Keluarga Besar Alumni MAN 2 Lombok Timur</h2>
+<p>Keluarga Besar Alumni MAN 2 Lombok Timur merupakan wadah silaturahmi, pertukaran gagasan, dan kontribusi nyata para lulusan lintas angkatan sejak berdirinya madrasah di Kecamatan Wanasaba, Kabupaten Lombok Timur.</p>
+<p>Sejak menapaki jenjang pendidikan menengah di madrasah ini, para alumni membawa nilai keislaman, integritas keilmuan, dan kepedulian sosial ke perguruan tinggi, dunia usaha, lembaga pemerintahan, masyarakat, dan ruang pengabdian masing-masing.</p>
+<div class="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+<strong>Catatan Redaksi:</strong> Narasi pengantar halaman Alumni ini dikelola melalui <strong>Dashboard &rarr; Halaman Dinamis</strong> (slug <code>alumni-profil</code>). Tim Humas dapat menyunting paragraf pengenalan, daftar agenda temu alumni, atau menuliskan profil alumni terverifikasi yang telah disetujui publikasinya.
+</div>
+HTML;
+
+    $stmt = $pdo->prepare(
+        "INSERT OR IGNORE INTO site_pages (id, slug, title, meta_description, cover_image, content, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, NULL, ?, 'Published', ?, ?)"
+    );
+    $stmt->execute([
+        mw_uuid_v4(),
+        'alumni-profil',
+        'Profil & Pengelolaan Konten Alumni MAN 2 Lombok Timur',
+        'Informasi profil keluarga besar alumni, jejaring kontribusi, dan agenda temu alumni MAN 2 Lombok Timur.',
+        $alumniHtml,
+        $now,
+        $now,
+    ]);
+}
+
 function mw_run_one_time_migrations(PDO $pdo): void
 {
-    $migrationId = '2026_12_02_profile_pages_and_cleanup_v1';
-    $check = $pdo->prepare('SELECT 1 FROM site_migrations WHERE id = ? LIMIT 1');
-    $check->execute([$migrationId]);
-    if ($check->fetchColumn()) {
-        return;
+    $migrationId1 = '2026_12_02_profile_pages_and_cleanup_v1';
+    $check1 = $pdo->prepare('SELECT 1 FROM site_migrations WHERE id = ? LIMIT 1');
+    $check1->execute([$migrationId1]);
+    if (!$check1->fetchColumn()) {
+        $now = mw_now_iso();
+        $pdo->beginTransaction();
+        try {
+            // 1. Seed 4 official Profile pages if not yet created
+            mw_seed_default_profile_pages($pdo, $now);
+
+            // 2. Link the 4 '#' Profil submenus to their new /page/:slug routes
+            $menuTargets = [
+                ['id' => '071d5cff-e233-49bf-9b84-3418443f77ce', 'pattern' => '%sambutan%', 'url' => '/page/sambutan-kepala-madrasah'],
+                ['id' => '153e7d11-c638-41e2-8796-2c88def59243', 'pattern' => '%visi%', 'url' => '/page/visi-misi'],
+                ['id' => 'c0725f92-f161-4fe0-890e-947b50dfc7ed', 'pattern' => '%sejarah%', 'url' => '/page/sejarah'],
+                ['id' => '2ee13e49-6a35-422f-8bc0-b6d29d4d8f05', 'pattern' => '%pengembang%', 'url' => '/page/tim-pengembang'],
+            ];
+            $stmtUpdMenu = $pdo->prepare(
+                "UPDATE site_menus SET url = ?, updated_at = ? WHERE url = '#' AND (id = ? OR LOWER(label) LIKE ?)"
+            );
+            foreach ($menuTargets as $mt) {
+                $stmtUpdMenu->execute([$mt['url'], $now, $mt['id'], $mt['pattern']]);
+            }
+
+            // 3. Remove dead 404 legacy mandalotim.sch.id icon URLs from menus
+            $pdo->prepare(
+                "UPDATE site_menus SET icon = NULL, updated_at = ? WHERE icon LIKE 'https://mandalotim.sch.id/%' OR icon LIKE 'http://mandalotim.sch.id/%'"
+            )->execute([$now]);
+
+            // 4. Option B: Replace dead 404 external image on news 01b32fea with local /hero-building.webp
+            $deadImgUrl = 'https://mandalotim.sch.id/uploads/img_69c1410a936394.62849061.jpg';
+            $pdo->prepare(
+                "UPDATE site_news
+                 SET image_url = CASE WHEN image_url = ? THEN '/hero-building.webp' ELSE image_url END,
+                     content = REPLACE(content, ?, '/hero-building.webp'),
+                     updated_at = ?
+                 WHERE id = '01b32fea-c51c-4bc6-9816-ddd2ad632731' OR image_url = ? OR content LIKE ?"
+            )->execute([$deadImgUrl, $deadImgUrl, $now, $deadImgUrl, '%' . $deadImgUrl . '%']);
+
+            $pdo->prepare('INSERT INTO site_migrations (id, applied_at) VALUES (?, ?)')->execute([$migrationId1, $now]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
-    $now = mw_now_iso();
-    $pdo->beginTransaction();
-    try {
-        // 1. Seed 4 official Profile pages if not yet created
-        mw_seed_default_profile_pages($pdo, $now);
+    $migrationId2 = '2026_12_17_alumni_menu_and_cms_v1';
+    $check2 = $pdo->prepare('SELECT 1 FROM site_migrations WHERE id = ? LIMIT 1');
+    $check2->execute([$migrationId2]);
+    if (!$check2->fetchColumn()) {
+        $now = mw_now_iso();
+        $pdo->beginTransaction();
+        try {
+            mw_seed_alumni_cms_page($pdo, $now);
 
-        // 2. Link the 4 '#' Profil submenus to their new /page/:slug routes
-        $menuTargets = [
-            ['id' => '071d5cff-e233-49bf-9b84-3418443f77ce', 'pattern' => '%sambutan%', 'url' => '/page/sambutan-kepala-madrasah'],
-            ['id' => '153e7d11-c638-41e2-8796-2c88def59243', 'pattern' => '%visi%', 'url' => '/page/visi-misi'],
-            ['id' => 'c0725f92-f161-4fe0-890e-947b50dfc7ed', 'pattern' => '%sejarah%', 'url' => '/page/sejarah'],
-            ['id' => '2ee13e49-6a35-422f-8bc0-b6d29d4d8f05', 'pattern' => '%pengembang%', 'url' => '/page/tim-pengembang'],
-        ];
-        $stmtUpdMenu = $pdo->prepare(
-            "UPDATE site_menus SET url = ?, updated_at = ? WHERE url = '#' AND (id = ? OR LOWER(label) LIKE ?)"
-        );
-        foreach ($menuTargets as $mt) {
-            $stmtUpdMenu->execute([$mt['url'], $now, $mt['id'], $mt['pattern']]);
+            // Point dedicated Alumni menu (previously routed to /news?kategori=Kegiatan or legacy paths) to /alumni
+            $pdo->prepare(
+                "UPDATE site_menus
+                 SET url = '/alumni', updated_at = ?
+                 WHERE (id = '51fe3443-d9be-4b30-bdbe-36fdc048c9cd' OR LOWER(label) = 'alumni')
+                   AND (url = '/news?kategori=Kegiatan' OR url = '#' OR url = '/alumni-public' OR url = '')"
+            )->execute([$now]);
+
+            // Remap any stray /alumni-public links inside site_menus
+            $pdo->prepare(
+                "UPDATE site_menus SET url = '/alumni', updated_at = ? WHERE url LIKE '%/alumni-public%'"
+            )->execute([$now]);
+
+            $pdo->prepare('INSERT INTO site_migrations (id, applied_at) VALUES (?, ?)')->execute([$migrationId2, $now]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
-
-        // 3. Remove dead 404 legacy mandalotim.sch.id icon URLs from menus
-        $pdo->prepare(
-            "UPDATE site_menus SET icon = NULL, updated_at = ? WHERE icon LIKE 'https://mandalotim.sch.id/%' OR icon LIKE 'http://mandalotim.sch.id/%'"
-        )->execute([$now]);
-
-        // 4. Option B: Replace dead 404 external image on news 01b32fea with local /hero-building.webp
-        $deadImgUrl = 'https://mandalotim.sch.id/uploads/img_69c1410a936394.62849061.jpg';
-        $pdo->prepare(
-            "UPDATE site_news
-             SET image_url = CASE WHEN image_url = ? THEN '/hero-building.webp' ELSE image_url END,
-                 content = REPLACE(content, ?, '/hero-building.webp'),
-                 updated_at = ?
-             WHERE id = '01b32fea-c51c-4bc6-9816-ddd2ad632731' OR image_url = ? OR content LIKE ?"
-        )->execute([$deadImgUrl, $deadImgUrl, $now, $deadImgUrl, '%' . $deadImgUrl . '%']);
-
-        $pdo->prepare('INSERT INTO site_migrations (id, applied_at) VALUES (?, ?)')->execute([$migrationId, $now]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        throw $e;
     }
 }

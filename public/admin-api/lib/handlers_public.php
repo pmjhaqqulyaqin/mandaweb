@@ -239,5 +239,131 @@ function mw_handle_public(string $method, string $subPath): void
         mw_json(['id' => $id, 'message' => 'Pesan berhasil dikirim.'], 201);
     }
 
+    if ($method === 'POST' && $subPath === '/public/alumni-submissions') {
+        $ip = mw_client_ip();
+        mw_rate_limit_check('public_alumni', $ip);
+
+        $body = mw_read_json_body(65536);
+        // Honeypot field to block automated bots silently
+        if (!empty($body['website'])) {
+            mw_json(['message' => 'Data alumni diterima.'], 201);
+        }
+
+        $consentGiven = filter_var($body['consentGiven'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if (!$consentGiven) {
+            mw_error('Persetujuan pengolahan data pribadi wajib dicentang sebelum mengirim.', 422);
+        }
+
+        $rawType = strtolower(trim((string)($body['submissionType'] ?? 'update')));
+        $submissionType = in_array($rawType, ['update', 'contribution', 'story'], true) ? $rawType : 'update';
+
+        $fullName = mw_clean_text($body['fullName'] ?? '', 120);
+        $gradYear = preg_replace('/[^0-9]/', '', (string)($body['gradYear'] ?? '')) ?? '';
+        $maxGradYear = (int)date('Y') + 1;
+        if ($fullName === '' || !preg_match('/^\d{4}$/', $gradYear) || (int)$gradYear < 1975 || (int)$gradYear > $maxGradYear) {
+            mw_error('Nama lengkap dan tahun lulus yang valid (1975–' . $maxGradYear . ') wajib diisi.', 422);
+        }
+
+        $entryYearRaw = preg_replace('/[^0-9]/', '', (string)($body['entryYear'] ?? '')) ?? '';
+        $entryYear = (preg_match('/^\d{4}$/', $entryYearRaw) && (int)$entryYearRaw >= 1970 && (int)$entryYearRaw <= $maxGradYear)
+            ? $entryYearRaw
+            : '';
+
+        $program = mw_clean_text($body['program'] ?? '', 80);
+        $city = mw_clean_text($body['city'] ?? '', 100);
+        $activityStatus = mw_clean_text($body['activityStatus'] ?? '', 80);
+        $institutionOrCompany = mw_clean_text($body['institutionOrCompany'] ?? '', 160);
+        $email = mw_validate_email((string)($body['email'] ?? ''));
+        $phoneRaw = preg_replace('/[^0-9+\-\s()]/', '', (string)($body['phone'] ?? '')) ?? '';
+        $phone = mw_clean_text($phoneRaw, 30);
+        $contributionInterest = mw_clean_text($body['contributionInterest'] ?? '', 140);
+        $message = mw_clean_text($body['message'] ?? '', 2500);
+        $allowStoryContact = filter_var($body['allowStoryContact'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+
+        if ($submissionType === 'story' && $message === '') {
+            mw_error('Silakan tuliskan kisah inspiratif atau pesan almamater Anda.', 422);
+        }
+        if ($submissionType === 'contribution' && $contributionInterest === '' && $message === '') {
+            mw_error('Silakan pilih jalur kontribusi atau tuliskan rencana keterlibatan Anda.', 422);
+        }
+
+        mw_rate_limit_record_failure('public_alumni', $ip, 8);
+
+        $now = mw_now_iso();
+        $id = mw_uuid_v4();
+        $typeLabel = $submissionType === 'contribution'
+            ? 'Alumni Berbagi'
+            : ($submissionType === 'story' ? 'Kisah Alumni' : 'Pembaruan Data');
+
+        $summaryLines = [
+            'Jenis Pengajuan: ' . $typeLabel,
+            'Nama Lengkap: ' . $fullName,
+            'Tahun Lulus: ' . $gradYear . ($entryYear !== '' ? ' (Masuk ' . $entryYear . ')' : ''),
+            $program !== '' ? 'Program / Jurusan: ' . $program : null,
+            $city !== '' ? 'Domisili: ' . $city : null,
+            $activityStatus !== '' ? 'Aktivitas Saat Ini: ' . $activityStatus : null,
+            $institutionOrCompany !== '' ? 'Kampus / Instansi / Usaha: ' . $institutionOrCompany : null,
+            'Email: ' . $email,
+            $phone !== '' ? 'No. HP / WhatsApp: ' . $phone : null,
+            $contributionInterest !== '' ? 'Minat Kontribusi: ' . $contributionInterest : null,
+            'Persetujuan Data Pribadi: Ya (UU PDP)',
+            'Bersedia Dihubungi untuk Profil Publik: ' . ($allowStoryContact === 1 ? 'Ya' : 'Tidak'),
+            $message !== '' ? "Catatan / Kisah:\n" . $message : null,
+        ];
+        $inboxMessage = mw_clean_text(implode("\n", array_values(array_filter($summaryLines))), 2500);
+        $inboxSubject = mw_clean_text('[Alumni - ' . $typeLabel . '] ' . $fullName . ' (Lulus ' . $gradYear . ')', 160);
+
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO alumni_submissions (
+                    id, submission_type, full_name, grad_year, entry_year, program, city,
+                    activity_status, institution_or_company, email, phone, contribution_interest,
+                    message, consent_given, allow_story_contact, status, ip_address, created_at, updated_at
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $id,
+                $submissionType,
+                $fullName,
+                $gradYear,
+                $entryYear,
+                $program,
+                $city,
+                $activityStatus,
+                $institutionOrCompany,
+                $email,
+                $phone,
+                $contributionInterest,
+                $message,
+                $allowStoryContact,
+                'pending',
+                $ip,
+                $now,
+                $now,
+            ]);
+
+            $inboxId = mw_uuid_v4();
+            $inboxStmt = $pdo->prepare(
+                'INSERT INTO contact_messages (id, name, email, subject, message, status, ip_address, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $inboxStmt->execute([$inboxId, $fullName, $email, $inboxSubject, $inboxMessage, 'unread', $ip, $now, $now]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        mw_json([
+            'id' => $id,
+            'submissionType' => $submissionType,
+            'message' => 'Terima kasih, data Anda telah kami terima dan akan ditinjau oleh tim pengelola alumni MAN 2 Lombok Timur.',
+        ], 201);
+    }
+
     mw_error('Endpoint publik tidak ditemukan.', 404);
 }

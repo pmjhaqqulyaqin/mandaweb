@@ -60,3 +60,77 @@
     visibility: hidden !important;
   }
 }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ * Admin Dashboard — Soft Pastel 3D Frosted Glassmorphism + Bento Tokens
+ * Scoped specifically to /dashboard so public site pages remain unaffected.
+ * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.mw-admin-canvas {
+  background:
+    radial-gradient(at 8% 6%, rgba(255, 224, 206, 0.72) 0px, transparent 48%),
+    radial-gradient(at 92% 10%, rgba(215, 210, 255, 0.75) 0px, transparent 48%),
+    radial-gradient(at 82% 88%, rgba(206, 232, 255, 0.72) 0px, transparent 52%),
+    radial-gradient(at 14% 90%, rgba(247, 220, 240, 0.55) 0px, transparent 50%),
+    linear-gradient(135deg, #fdf8f6 0%, #f4f5fe 50%, #eef4ff 100%);
+}
+
+.mw-glass-shell {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 24px 60px -18px rgba(99, 102, 241, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.mw-glass-card {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 12px 32px -12px rgba(79, 70, 229, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.mw-glass-rail {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 36px -14px rgba(109, 40, 217, 0.12);
+}
+
+.mw-grad-lavender {
+  background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 52%, #7c3aed 100%);
+  box-shadow: 0 16px 32px -12px rgba(124, 58, 237, 0.42);
+}
+
+.mw-grad-sky {
+  background: linear-gradient(135deg, #60a5fa 0%, #4f8ff9 55%, #3b82f6 100%);
+  box-shadow: 0 16px 32px -12px rgba(59, 130, 246, 0.38);
+}
+
+.mw-grad-peach {
+  background: linear-gradient(135deg, #fda47e 0%, #fb8c64 52%, #f97348 100%);
+  box-shadow: 0 16px 32px -12px rgba(249, 115, 72, 0.38);
+}
+
+.mw-grad-cta {
+  background: linear-gradient(135deg, #7c5dfa 0%, #6366f1 100%);
+  box-shadow: 0 12px 24px -8px rgba(99, 102, 241, 0.45);
+}
+
+.mw-pill-active {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6d4aff 100%);
+  box-shadow: 0 10px 22px -6px rgba(124, 58, 237, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-admin-canvas * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

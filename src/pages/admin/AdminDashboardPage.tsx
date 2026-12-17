@@ -1,27 +1,22 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  Newspaper,
-  Image as ImageIcon,
-  FileText,
-  Menu as MenuIcon,
-  Megaphone,
-  Download,
-  GraduationCap,
-  Mail,
-  Settings,
-  ShieldCheck,
-  LogOut,
-  ExternalLink,
-  X,
-} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SEO } from '../../components/SEO';
 import { useAdminAuth } from './AdminAuthContext';
 import { adminDashboardApi } from '../../lib/adminApi';
 import { useSiteSettings } from '../../hooks/api/useSettings';
 import { resolveAssetUrl } from '../../lib/api';
+import {
+  ADMIN_NAV_ITEMS,
+  AdminTabId,
+  isValidAdminTab,
+} from './components/dashboard/adminNavConfig';
+import {
+  DashboardSidebar,
+  MobileBottomNav,
+  MobileMenuSheet,
+} from './components/dashboard/DashboardNavigation';
+import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { OverviewSection } from './components/OverviewSection';
 import { NewsSectionAdmin } from './components/NewsSectionAdmin';
 import { GallerySectionAdmin, PagesSectionAdmin } from './components/GalleryPagesSection';
@@ -37,30 +32,21 @@ import {
   SecuritySectionAdmin,
 } from './components/ContactsSettingsSecuritySection';
 
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
-  { id: 'news', label: 'Berita & Artikel', icon: Newspaper },
-  { id: 'gallery', label: 'Galeri Kegiatan', icon: ImageIcon },
-  { id: 'pages', label: 'Halaman Dinamis', icon: FileText },
-  { id: 'menus', label: 'Menu Navigasi', icon: MenuIcon },
-  { id: 'announcements', label: 'Pengumuman Popup', icon: Megaphone },
-  { id: 'downloads', label: 'Pusat Unduhan', icon: Download },
-  { id: 'ppdb', label: 'Info PPDB / PMB', icon: GraduationCap },
-  { id: 'contacts', label: 'Pesan Kontak', icon: Mail },
-  { id: 'settings', label: 'Pengaturan Website', icon: Settings },
-  { id: 'security', label: 'Admin & Keamanan', icon: ShieldCheck },
-] as const;
-
-type TabId = (typeof NAV_ITEMS)[number]['id'];
-
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAdminAuth();
   const { get } = useSiteSettings();
 
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const routeSegment = location.pathname.replace(/^\/dashboard\/?/, '').split('/')[0];
+  const initialTab: AdminTabId = isValidAdminTab(routeSegment) ? routeSegment : 'overview';
+
+  const [activeTab, setActiveTabState] = useState<AdminTabId>(initialTab);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [overviewData, setOverviewData] = useState<any>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
   const autoSyncedRef = useRef(false);
@@ -68,7 +54,32 @@ export const AdminDashboardPage: React.FC = () => {
   const schoolName = get('school_name') || 'MAN 2 Lombok Timur';
   const resolvedLogo = resolveAssetUrl(get('logo_url')) || '/pwa-icon-192x192.png';
 
+  // Keep state synced when user uses browser back/forward on /dashboard/:tab
+  useEffect(() => {
+    const seg = location.pathname.replace(/^\/dashboard\/?/, '').split('/')[0];
+    if (!seg) {
+      setActiveTabState('overview');
+    } else if (isValidAdminTab(seg)) {
+      setActiveTabState(seg);
+    }
+  }, [location.pathname]);
+
+  const selectTab = useCallback(
+    (nextTab: AdminTabId | string) => {
+      const valid: AdminTabId = isValidAdminTab(nextTab) ? nextTab : 'overview';
+      setActiveTabState(valid);
+      const targetPath = valid === 'overview' ? '/dashboard' : `/dashboard/${valid}`;
+      if (location.pathname !== targetPath) {
+        navigate(targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [location.pathname, navigate]
+  );
+
   const loadOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    setOverviewError(null);
     try {
       const data = await adminDashboardApi.getOverview();
       setOverviewData(data);
@@ -76,8 +87,12 @@ export const AdminDashboardPage: React.FC = () => {
     } catch (e: any) {
       if (e?.status === 401) {
         navigate('/login', { replace: true });
+        return null;
       }
+      setOverviewError(e?.message || 'Gagal memuat data dashboard dari server.');
       return null;
+    } finally {
+      setOverviewLoading(false);
     }
   }, [navigate]);
 
@@ -149,16 +164,26 @@ export const AdminDashboardPage: React.FC = () => {
     navigate('/login', { replace: true });
   };
 
+  const unreadContacts = Number(overviewData?.counts?.unreadContacts ?? 0);
+  const maintenanceMode = Boolean(overviewData?.security?.maintenanceMode);
+  const recentLogs = overviewData?.recentLogs || [];
+  const activeNavMeta = ADMIN_NAV_ITEMS.find((n) => n.id === activeTab);
+
   const renderSection = () => {
     switch (activeTab) {
       case 'overview':
         return (
           <OverviewSection
             data={overviewData}
+            user={user}
+            schoolName={schoolName}
+            loading={overviewLoading}
+            error={overviewError}
             syncing={syncing}
+            onRetry={loadOverview}
             onSyncLegacy={(overwrite) => handleSyncLegacy(overwrite, false)}
             onLocalizeMedia={handleLocalizeMedia}
-            onNavigateTab={(tab) => setActiveTab(tab as TabId)}
+            onNavigateTab={selectTab}
           />
         );
       case 'news':
@@ -186,118 +211,64 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#083d2e] text-emerald-50">
-      <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-white p-1.5 shrink-0 shadow">
-          <img src={resolvedLogo} alt={schoolName} className="w-full h-full object-contain" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Panel Website</p>
-          <p className="text-sm font-heading font-bold text-white truncate">{schoolName}</p>
-        </div>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                isActive
-                  ? 'bg-emerald-500 text-white shadow-md shadow-emerald-950/30'
-                  : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="p-4 border-t border-white/10 space-y-2">
-        <div className="px-3 py-2 rounded-xl bg-white/5 text-xs">
-          <p className="font-semibold text-white truncate">{user?.fullName}</p>
-          <p className="text-[11px] text-emerald-300 truncate">@{user?.username} • {user?.role}</p>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-100 text-xs font-semibold transition-colors"
-        >
-          <LogOut className="w-4 h-4" />
-          Keluar (Logout)
-        </button>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <SEO title="Dashboard Admin Website" noIndex={true} />
+    <div className="min-h-screen mw-admin-canvas text-slate-900">
+      <SEO title={`${activeNavMeta?.label || 'Dashboard'} — Admin Website`} noIndex={true} />
 
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
-      </aside>
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 lg:py-4 flex gap-4 lg:gap-5 items-start">
+        <DashboardSidebar
+          activeTab={activeTab}
+          onSelectTab={selectTab}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          schoolName={schoolName}
+          logoUrl={resolvedLogo}
+          unreadContacts={unreadContacts}
+          user={user}
+          onLogout={handleLogout}
+        />
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative w-64 max-w-[80vw] h-full z-10">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-label="Tutup navigasi"
-              className="absolute top-4 right-3 text-white/80 hover:text-white p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            {sidebarContent}
-          </aside>
+        <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-6">
+          <div className="mw-glass-shell rounded-[26px] sm:rounded-[30px] p-2.5 sm:p-4 lg:p-5 space-y-4">
+            <DashboardHeader
+              activeTab={activeTab}
+              onSelectTab={selectTab}
+              schoolName={schoolName}
+              logoUrl={resolvedLogo}
+              user={user}
+              onLogout={handleLogout}
+              unreadContacts={unreadContacts}
+              maintenanceMode={maintenanceMode}
+              recentLogs={recentLogs}
+              onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            />
+
+            <main className="min-w-0 px-0.5 sm:px-1">
+              <div key={`${activeTab}-${syncVersion}`}>{renderSection()}</div>
+            </main>
+          </div>
         </div>
-      )}
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-white border-b border-gray-200 px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu dashboard"
-              className="lg:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100"
-            >
-              <MenuIcon className="w-5 h-5" />
-            </button>
-            <h1 className="text-sm sm:text-base font-heading font-bold text-gray-900">
-              {NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Dashboard'}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700"
-            >
-              Lihat Website
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
-          <div key={`${activeTab}-${syncVersion}`}>{renderSection()}</div>
-        </main>
       </div>
+
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        unreadContacts={unreadContacts}
+        menuSheetOpen={mobileMenuOpen}
+        onOpenMenuSheet={() => setMobileMenuOpen(true)}
+      />
+
+      <MobileMenuSheet
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        schoolName={schoolName}
+        logoUrl={resolvedLogo}
+        unreadContacts={unreadContacts}
+        user={user}
+        onLogout={handleLogout}
+      />
     </div>
   );
 };

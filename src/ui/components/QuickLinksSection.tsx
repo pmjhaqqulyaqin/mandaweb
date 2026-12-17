@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Trophy, Images, Newspaper, GraduationCap, ArrowUpRight, Users, UserCheck, Building2, FileText } from 'lucide-react';
 import type { StatItem } from './StatsSection';
 
@@ -5,8 +6,8 @@ const links = [
   {
     id: 1,
     name: 'Kejuaraan & Prestasi',
-    description: 'Capaian peserta didik tingkat daerah hingga nasional',
-    href: '/news?kategori=Akademik',
+    description: 'Etalase capaian peserta didik tingkat daerah hingga nasional',
+    href: '/prestasi',
     icon: Trophy,
   },
   {
@@ -78,17 +79,16 @@ export const QuickLinksSection = ({ stats, onNavigate }: QuickLinksSectionProps)
           {links.map((link) => {
             const IconComponent = link.icon;
             return (
-              <button
+              <Link
                 key={link.id}
-                type="button"
-                onClick={() => {
+                to={link.href}
+                onClick={(e) => {
                   if (onNavigate) {
+                    e.preventDefault();
                     onNavigate(link.href);
-                  } else {
-                    window.location.href = link.href;
                   }
                 }}
-                className="group text-left rounded-2xl bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark p-5 transition-all duration-200 hover:bg-[#E8F1EA]/80 hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between min-h-[140px]"
+                className="group text-left rounded-2xl bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark p-5 transition-all duration-200 hover:bg-[#E8F1EA]/80 hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between min-h-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#145C3B]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="w-11 h-11 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark flex items-center justify-center text-[#145C3B] dark:text-[#6EE7B7] shadow-sm group-hover:bg-primary group-hover:text-white transition-colors">
@@ -107,7 +107,7 @@ export const QuickLinksSection = ({ stats, onNavigate }: QuickLinksSectionProps)
                     {link.description}
                   </span>
                 </div>
-              </button>
+              </Link>
             );
           })}
         </div>

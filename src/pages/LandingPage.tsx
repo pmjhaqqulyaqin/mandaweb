@@ -100,6 +100,7 @@ export const LandingPage = () => {
     title: g.title,
     description: g.description || '',
     category: g.category || 'Umum',
+    achievement: g.achievement || undefined,
   }));
 
   const visiExcerpt = useMemo(() => {

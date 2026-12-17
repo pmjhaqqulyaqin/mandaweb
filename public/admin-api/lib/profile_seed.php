@@ -302,4 +302,239 @@ function mw_run_one_time_migrations(PDO $pdo): void
             throw $e;
         }
     }
+
+    $migrationId3 = '2026_12_17_achievements_showcase_v1';
+    $check3 = $pdo->prepare('SELECT 1 FROM site_migrations WHERE id = ? LIMIT 1');
+    $check3->execute([$migrationId3]);
+    if (!$check3->fetchColumn()) {
+        $now = mw_now_iso();
+        $pdo->beginTransaction();
+        try {
+            mw_seed_existing_achievements_v1($pdo, $now);
+            $pdo->prepare('INSERT INTO site_migrations (id, applied_at) VALUES (?, ?)')->execute([$migrationId3, $now]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+}
+
+function mw_seed_existing_achievements_v1(PDO $pdo, string $now): void
+{
+    $existingCount = (int)$pdo->query('SELECT COUNT(*) FROM site_achievements')->fetchColumn();
+    if ($existingCount > 0) {
+        return;
+    }
+
+    $findGallery = static function (PDO $pdo, string $id, string $titlePattern): ?array {
+        $stmt = $pdo->prepare(
+            'SELECT id, title, description, url, category, created_at FROM site_gallery WHERE id = ? OR LOWER(title) LIKE ? LIMIT 1'
+        );
+        $stmt->execute([$id, $titlePattern]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    };
+
+    $insertStmt = $pdo->prepare(
+        'INSERT OR IGNORE INTO site_achievements (
+            id, slug, title, competition_name, category, level, year, rank_award,
+            participant_name, participant_class, organizer, coach_name, event_date, location,
+            summary, story_content, cover_image, gallery_images, news_id, is_featured, status,
+            created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+
+    $galleryToTag = [];
+
+    // 1. OMI Fisika Kabupaten (combine existing published news + existing gallery photo without duplicating news)
+    $omiNewsStmt = $pdo->prepare(
+        "SELECT id, title, excerpt, content, image_url, publish_date FROM site_news WHERE id = ? OR LOWER(title) LIKE '%omi fisika%' LIMIT 1"
+    );
+    $omiNewsStmt->execute(['0770dd67-0e0b-48c8-bce8-b0f16e865bcc']);
+    $omiNews = $omiNewsStmt->fetch() ?: null;
+    $omiGal = $findGallery($pdo, 'c91a0100-9583-4777-88fd-f2ac47ffac71', '%juara 3 omi%');
+    if ($omiNews || $omiGal) {
+        $cover = !empty($omiNews['image_url']) ? (string)$omiNews['image_url'] : (string)($omiGal['url'] ?? '');
+        $galImgs = [];
+        if ($omiGal && !empty($omiGal['url'])) {
+            $galImgs[] = [
+                'url' => (string)$omiGal['url'],
+                'caption' => trim((string)($omiGal['description'] ?? '')) ?: (string)$omiGal['title'],
+            ];
+            $galleryToTag[] = (string)$omiGal['id'];
+        }
+        $pubDate = !empty($omiNews['publish_date']) ? substr((string)$omiNews['publish_date'], 0, 10) : substr((string)($omiGal['created_at'] ?? $now), 0, 10);
+        $yearVal = (int)substr($pubDate, 0, 4) ?: (int)date('Y');
+        $summaryText = trim((string)($omiNews['excerpt'] ?? '')) ?: trim((string)($omiGal['description'] ?? ''));
+
+        $insertStmt->execute([
+            mw_uuid_v4(),
+            'juara-3-omi-fisika-kabupaten-' . $yearVal,
+            'Raih Juara 3 OMI Fisika Kabupaten',
+            'Olimpiade Madrasah Indonesia (OMI) Fisika',
+            'Akademik & Sains',
+            'Kabupaten/Kota',
+            $yearVal,
+            'Juara 3',
+            'L. Alvin Adi Winata',
+            'XII IPA',
+            '',
+            'Bapak Saiful, S.Pd.',
+            $pubDate,
+            'Kabupaten Lombok Timur',
+            mb_substr($summaryText, 0, 380, 'UTF-8'),
+            '<p>' . htmlspecialchars($summaryText, ENT_QUOTES, 'UTF-8') . '</p>',
+            $cover,
+            json_encode($galImgs, JSON_UNESCAPED_SLASHES),
+            $omiNews ? (string)$omiNews['id'] : null,
+            1,
+            'Published',
+            $now,
+            $now,
+        ]);
+    }
+
+    // 2. Juara 1 Olimpiade Bahasa Arab (from existing gallery item)
+    $obaGal = $findGallery($pdo, 'd984800d-a0fe-4db3-a0cd-f678cb5b176f', '%olimpiade bahasa arab%');
+    if ($obaGal) {
+        $galleryToTag[] = (string)$obaGal['id'];
+        $desc = trim((string)($obaGal['description'] ?? '')) ?: (string)$obaGal['title'];
+        $y = (int)substr((string)($obaGal['created_at'] ?? $now), 0, 4) ?: (int)date('Y');
+        $insertStmt->execute([
+            mw_uuid_v4(),
+            'juara-1-olimpiade-bahasa-arab',
+            (string)$obaGal['title'],
+            'Olimpiade Bahasa Arab',
+            'Seni & Bahasa',
+            '',
+            $y,
+            'Juara 1',
+            '',
+            '',
+            '',
+            '',
+            substr((string)($obaGal['created_at'] ?? $now), 0, 10),
+            '',
+            mb_substr($desc, 0, 380, 'UTF-8'),
+            '<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>',
+            (string)$obaGal['url'],
+            json_encode([['url' => (string)$obaGal['url'], 'caption' => $desc]], JSON_UNESCAPED_SLASHES),
+            null,
+            0,
+            'Published',
+            $now,
+            $now,
+        ]);
+    }
+
+    // 3. Perwakilan Porprov Cabang Sepakbola (from existing gallery item)
+    $porprovGal = $findGallery($pdo, 'd52e1891-5e63-412c-9c89-99a12505a328', '%porprov%');
+    if ($porprovGal) {
+        $galleryToTag[] = (string)$porprovGal['id'];
+        $desc = trim((string)($porprovGal['description'] ?? '')) ?: (string)$porprovGal['title'];
+        $y = (int)substr((string)($porprovGal['created_at'] ?? $now), 0, 4) ?: (int)date('Y');
+        $insertStmt->execute([
+            mw_uuid_v4(),
+            'perwakilan-porprov-cabang-sepakbola',
+            (string)$porprovGal['title'],
+            'PORPROV Cabang Sepak Bola',
+            'Olahraga',
+            'Provinsi',
+            $y,
+            'Kontingen Kabupaten Lombok Timur',
+            'Muh. Alif Arzanwadi',
+            'Kelas X-3',
+            '',
+            '',
+            substr((string)($porprovGal['created_at'] ?? $now), 0, 10),
+            'Kabupaten Lombok Timur',
+            mb_substr($desc, 0, 380, 'UTF-8'),
+            '<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>',
+            (string)$porprovGal['url'],
+            json_encode([['url' => (string)$porprovGal['url'], 'caption' => $desc]], JSON_UNESCAPED_SLASHES),
+            null,
+            0,
+            'Published',
+            $now,
+            $now,
+        ]);
+    }
+
+    // 4. Lulus Jalur Prestasi SNBP & SPAN PTKIN
+    $jalurGal = $findGallery($pdo, '954d3cf7-8e4f-4403-b674-58cdca5c331c', '%lulus jalur prestasi%');
+    if ($jalurGal) {
+        $galleryToTag[] = (string)$jalurGal['id'];
+        $desc = trim((string)($jalurGal['description'] ?? '')) ?: (string)$jalurGal['title'];
+        $y = (int)substr((string)($jalurGal['created_at'] ?? $now), 0, 4) ?: (int)date('Y');
+        $insertStmt->execute([
+            mw_uuid_v4(),
+            'lulus-jalur-prestasi-snbp-span-ptkin',
+            (string)$jalurGal['title'],
+            'Seleksi Nasional Jalur Prestasi (SNBP & SPAN-PTKIN)',
+            'Kelulusan PTN',
+            'Nasional',
+            $y,
+            'Lulus Jalur Prestasi',
+            '',
+            '',
+            '',
+            '',
+            substr((string)($jalurGal['created_at'] ?? $now), 0, 10),
+            '',
+            mb_substr($desc, 0, 380, 'UTF-8'),
+            '<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>',
+            (string)$jalurGal['url'],
+            json_encode([['url' => (string)$jalurGal['url'], 'caption' => $desc]], JSON_UNESCAPED_SLASHES),
+            null,
+            0,
+            'Published',
+            $now,
+            $now,
+        ]);
+    }
+
+    // 5. Siswa Lulus SNBP
+    $snbpGal = $findGallery($pdo, 'ee10c912-87f6-46a1-93c3-a56e20618d17', '%lulus snbp%');
+    if ($snbpGal) {
+        $galleryToTag[] = (string)$snbpGal['id'];
+        $desc = trim((string)($snbpGal['description'] ?? '')) ?: (string)$snbpGal['title'];
+        $y = (int)substr((string)($snbpGal['created_at'] ?? $now), 0, 4) ?: (int)date('Y');
+        $insertStmt->execute([
+            mw_uuid_v4(),
+            'siswa-lulus-snbp',
+            (string)$snbpGal['title'],
+            'Seleksi Nasional Berdasarkan Prestasi (SNBP)',
+            'Kelulusan PTN',
+            'Nasional',
+            $y,
+            'Diterima PTN Jalur Prestasi',
+            '',
+            '',
+            '',
+            '',
+            substr((string)($snbpGal['created_at'] ?? $now), 0, 10),
+            '',
+            mb_substr($desc, 0, 380, 'UTF-8'),
+            '<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>',
+            (string)$snbpGal['url'],
+            json_encode([['url' => (string)$snbpGal['url'], 'caption' => $desc]], JSON_UNESCAPED_SLASHES),
+            null,
+            0,
+            'Published',
+            $now,
+            $now,
+        ]);
+    }
+
+    // Tag imported achievement photos in site_gallery as 'Prestasi' when still 'General'
+    if (!empty($galleryToTag)) {
+        $placeholders = implode(',', array_fill(0, count($galleryToTag), '?'));
+        $params = array_merge([$now], $galleryToTag);
+        $pdo->prepare(
+            "UPDATE site_gallery SET category = 'Prestasi', updated_at = ? WHERE id IN ($placeholders) AND (category = 'General' OR category = '')"
+        )->execute($params);
+    }
 }

@@ -200,10 +200,39 @@ function mw_migrate_schema(PDO $pdo): void
             updated_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS site_achievements (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            competition_name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'Akademik & Sains',
+            level TEXT NOT NULL DEFAULT '',
+            year INTEGER NOT NULL,
+            rank_award TEXT NOT NULL,
+            participant_name TEXT NULL,
+            participant_class TEXT NULL,
+            organizer TEXT NULL,
+            coach_name TEXT NULL,
+            event_date TEXT NULL,
+            location TEXT NULL,
+            summary TEXT NULL,
+            story_content TEXT NOT NULL DEFAULT '',
+            cover_image TEXT NULL,
+            gallery_images TEXT NOT NULL DEFAULT '[]',
+            news_id TEXT NULL,
+            is_featured INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'Published',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_news_status_date ON site_news(status, publish_date DESC);
         CREATE INDEX IF NOT EXISTS idx_pages_slug ON site_pages(slug);
         CREATE INDEX IF NOT EXISTS idx_contacts_status ON contact_messages(status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_alumni_submissions_status ON alumni_submissions(status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_achievements_slug ON site_achievements(slug);
+        CREATE INDEX IF NOT EXISTS idx_achievements_status_year ON site_achievements(status, year DESC, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_achievements_news_id ON site_achievements(news_id);
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
     ");
 

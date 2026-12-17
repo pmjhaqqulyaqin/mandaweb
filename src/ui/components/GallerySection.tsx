@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Instagram, Facebook, MessageCircle, Share2, X, ChevronLeft, ChevronRight, ArrowRight, Images, Copy, Check } from 'lucide-react';
+import { Instagram, Facebook, MessageCircle, Share2, X, ChevronLeft, ChevronRight, ArrowRight, Images, Copy, Check, Trophy, ZoomIn } from 'lucide-react';
 import { toast } from 'sonner';
 import { resolveAssetUrl } from '@/lib/api';
 import { EditorialEmptyState } from './EditorialEmptyState';
@@ -15,12 +15,24 @@ const formatCategoryLabel = (category: string) => {
   return category;
 };
 
+interface GalleryAchievementMeta {
+  id: string;
+  slug: string;
+  title: string;
+  rankAward?: string;
+  level?: string;
+  year?: number;
+  targetUrl: string;
+  hasActiveNews?: boolean;
+}
+
 interface GallerySectionItem {
   id: string | number;
   imageUrl: string;
   title: string;
   category?: string;
   description?: string;
+  achievement?: GalleryAchievementMeta;
 }
 
 interface GallerySectionProps {
@@ -183,18 +195,9 @@ export const GallerySection = ({ items = [], showViewAll = false, socialLinks }:
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {filteredItems.map((item, index) => (
-              <div
-                key={item.id}
-                className="group relative rounded-2xl aspect-[4/3] bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark shadow-sm hover:shadow-lg transition-all duration-300"
-              >
-                {/* Clickable Image & Permanent Crisp Editorial Caption */}
-                <button
-                  type="button"
-                  onClick={() => openLightbox(index)}
-                  aria-label={`Lihat dokumentasi ${item.title}`}
-                  className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
+            {filteredItems.map((item, index) => {
+              const cardMedia = (
+                <>
                   <img
                     src={resolveUrl(item.imageUrl)}
                     alt={item.title}
@@ -208,23 +211,78 @@ export const GallerySection = ({ items = [], showViewAll = false, socialLinks }:
                       }
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#092417]/90 via-[#092417]/30 to-transparent flex flex-col justify-end p-4 sm:p-5">
-                    {item.category && (
-                      <span className="inline-block px-2.5 py-0.5 bg-[#145C3B]/90 backdrop-blur-sm border border-white/15 text-[#E8F1EA] text-[10px] font-bold uppercase tracking-wider rounded-md mb-1.5 w-fit">
-                        {formatCategoryLabel(item.category)}
-                      </span>
-                    )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#092417]/95 via-[#092417]/35 to-transparent flex flex-col justify-end p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                      {item.category && (
+                        <span className="inline-block px-2.5 py-0.5 bg-[#145C3B]/90 backdrop-blur-sm border border-white/15 text-[#E8F1EA] text-[10px] font-bold uppercase tracking-wider rounded-md w-fit">
+                          {formatCategoryLabel(item.category)}
+                        </span>
+                      )}
+                      {item.achievement?.rankAward && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-400/95 text-amber-950 text-[10px] font-extrabold rounded-md w-fit">
+                          <Trophy className="w-3 h-3" aria-hidden="true" />
+                          {item.achievement.rankAward}
+                        </span>
+                      )}
+                    </div>
                     <h3 className="text-sm sm:text-base font-heading font-bold text-white leading-snug line-clamp-2 pr-8">
                       {item.title}
                     </h3>
-                    {item.description && (
-                      <p className="mt-1 text-xs text-white/80 line-clamp-1">{item.description}</p>
+                    {item.achievement ? (
+                      <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#A7F3D0]">
+                        <span>{item.achievement.hasActiveNews ? 'Baca Liputan Berita' : 'Lihat Detail Prestasi'}</span>
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                      </p>
+                    ) : (
+                      item.description && (
+                        <p className="mt-1 text-xs text-white/80 line-clamp-1">{item.description}</p>
+                      )
                     )}
                   </div>
-                </button>
+                </>
+              );
 
-                {/* Touch-Accessible Share Button (Top Right, No Hover Required) */}
-                <div className="absolute top-3 right-3 z-20">
+              return (
+              <div
+                key={item.id}
+                className="group relative rounded-2xl aspect-[4/3] bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark shadow-sm hover:shadow-lg transition-all duration-300"
+              >
+                {/* Clickable Image & Caption: Linked directly to achievement story/news when present, else Lightbox */}
+                {item.achievement ? (
+                  <Link
+                    to={item.achievement.targetUrl}
+                    aria-label={`${item.title} — ${item.achievement.hasActiveNews ? 'Baca liputan berita' : 'Lihat detail prestasi'}`}
+                    className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary block"
+                  >
+                    {cardMedia}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openLightbox(index)}
+                    aria-label={`Lihat dokumentasi ${item.title}`}
+                    className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    {cardMedia}
+                  </button>
+                )}
+
+                {/* Touch-Accessible Action Controls (Top Right, No Hover Required) */}
+                <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                  {item.achievement && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openLightbox(index);
+                      }}
+                      className="w-9 h-9 rounded-xl bg-white/90 hover:bg-white backdrop-blur-md text-[#145C3B] flex items-center justify-center shadow-md transition-transform active:scale-95 border border-black/5"
+                      title="Perbesar foto"
+                      aria-label={`Perbesar foto ${item.title}`}
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </button>
+                  )}
                   <div className="relative">
                     <button
                       type="button"
@@ -333,7 +391,8 @@ export const GallerySection = ({ items = [], showViewAll = false, socialLinks }:
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -387,6 +446,23 @@ export const GallerySection = ({ items = [], showViewAll = false, socialLinks }:
                   <p className="mt-1.5 text-xs sm:text-sm text-gray-200 max-w-3xl whitespace-pre-line leading-relaxed">
                     {currentItem.description}
                   </p>
+                )}
+                {currentItem.achievement && (
+                  <div className="mt-4">
+                    <Link
+                      to={currentItem.achievement.targetUrl}
+                      onClick={closeLightbox}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#26764F] hover:bg-[#145C3B] text-white text-xs sm:text-sm font-bold transition-colors"
+                    >
+                      <Trophy className="w-4 h-4 text-amber-300" aria-hidden="true" />
+                      <span>
+                        {currentItem.achievement.hasActiveNews
+                          ? 'Baca Liputan Berita Lengkap'
+                          : 'Buka Detail Prestasi'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Link>
+                  </div>
                 )}
               </div>
 

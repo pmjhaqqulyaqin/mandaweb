@@ -124,10 +124,15 @@ function mw_handle_public(string $method, string $subPath): void
         );
         $stmt->execute([$limit]);
         $rows = $stmt->fetchAll();
+        mw_attach_gallery_achievements($pdo, $rows);
         mw_json([
             'source' => count($rows) > 0 ? 'standalone' : 'empty',
             'data' => $rows,
         ]);
+    }
+
+    if (mw_handle_achievements_public($pdo, $method, $subPath)) {
+        return;
     }
 
     if ($method === 'GET' && preg_match('#^/public/pages/slug/([^/]+)$#', $subPath, $m)) {

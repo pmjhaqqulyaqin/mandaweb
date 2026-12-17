@@ -19,6 +19,7 @@ import {
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { OverviewSection } from './components/OverviewSection';
 import { NewsSectionAdmin } from './components/NewsSectionAdmin';
+import { AchievementsSectionAdmin } from './components/AchievementsSectionAdmin';
 import { GallerySectionAdmin, PagesSectionAdmin } from './components/GalleryPagesSection';
 import {
   MenusSectionAdmin,
@@ -192,6 +193,12 @@ export const AdminDashboardPage: React.FC = () => {
         );
       case 'news':
         return <NewsSectionAdmin openCreateSignal={openCreateSignal} />;
+      case 'achievements':
+        return (
+          <AchievementsSectionAdmin
+            onOpenNewsEditor={() => selectTab('news', { openCreate: true })}
+          />
+        );
       case 'gallery':
         return <GallerySectionAdmin />;
       case 'pages':

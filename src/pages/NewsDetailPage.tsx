@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -14,9 +14,18 @@ import {
   Trophy,
   BookOpen,
   ClipboardList,
+  ZoomIn,
 } from 'lucide-react';
 import { Badge, PageBreadcrumb, EditorialEmptyState } from '@/ui';
 import { useNews } from '../hooks/api/useNews';
+import { useAchievementByNewsId } from '../hooks/api/useAchievements';
+import { collectAchievementDocumentation } from '../lib/services/achievements';
+import {
+  AchievementDocumentationGallery,
+  AchievementInfoCard,
+  AchievementLightboxModal,
+  RelatedAchievementsSection,
+} from '../components/achievements/AchievementShowcaseBlocks';
 import { resolveAssetUrl } from '../lib/api';
 import { FooterWithSettings } from '../components/FooterWithSettings';
 import { HeaderWithSettings } from '../components/HeaderWithSettings';
@@ -36,6 +45,39 @@ export const NewsDetailPage = () => {
   const { queryAll } = useNews();
   const newsList: any[] = queryAll.data || [];
   const article = newsList.find((n: any) => n.id === id);
+  const { data: achievementRes } = useAchievementByNewsId(article?.id);
+  const linkedAchievement = achievementRes?.data ?? null;
+  const relatedAchievements = achievementRes?.related ?? [];
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const achievementDocs = useMemo(() => {
+    if (!linkedAchievement) return [];
+    const primaryCover = article?.imageUrl || linkedAchievement.coverImage || '';
+    const baseDocs = collectAchievementDocumentation({
+      title: linkedAchievement.title,
+      coverImage: primaryCover,
+      galleryImages: [
+        ...(linkedAchievement.coverImage && linkedAchievement.coverImage !== primaryCover
+          ? [{ url: linkedAchievement.coverImage, caption: linkedAchievement.title }]
+          : []),
+        ...(linkedAchievement.galleryImages || []),
+      ],
+    });
+    const seen = new Set(baseDocs.map((d) => resolveAssetUrl(d.url)));
+    if (article?.content) {
+      const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = imgRegex.exec(article.content)) !== null) {
+        const src = match[1];
+        const abs = resolveAssetUrl(src);
+        if (abs && !seen.has(abs)) {
+          seen.add(abs);
+          baseDocs.push({ url: src, caption: article.title });
+        }
+      }
+    }
+    return baseDocs;
+  }, [linkedAchievement, article?.imageUrl, article?.content, article?.title]);
 
   const getCategoryBadgeVariant = (category: string) => {
     switch (category) {
@@ -281,21 +323,43 @@ export const NewsDetailPage = () => {
           )}
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-12">
             <PageBreadcrumb
-              items={[
-                { label: 'Berita & Pengumuman', to: '/news' },
-                { label: article ? categoryLabel : 'Detail Berita' },
-              ]}
+              items={
+                linkedAchievement
+                  ? [
+                      { label: 'Kejuaraan & Prestasi', to: '/prestasi' },
+                      {
+                        label: linkedAchievement.category,
+                        to: `/prestasi?kategori=${encodeURIComponent(linkedAchievement.category)}`,
+                      },
+                      { label: 'Berita Resmi', to: '/news' },
+                    ]
+                  : [
+                      { label: 'Berita & Pengumuman', to: '/news' },
+                      { label: article ? categoryLabel : 'Detail Berita' },
+                    ]
+              }
               variant="dark"
               className="mb-4"
             />
 
             {article && (
-              <Badge
-                variant={getCategoryBadgeVariant(article.category) as any}
-                className="mb-3 bg-white/15 text-[#E8F1EA] border border-white/25 backdrop-blur-sm"
-              >
-                {categoryLabel}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <Badge
+                  variant={getCategoryBadgeVariant(article.category) as any}
+                  className="bg-white/15 text-[#E8F1EA] border border-white/25 backdrop-blur-sm"
+                >
+                  {categoryLabel}
+                </Badge>
+                {linkedAchievement && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-300 text-amber-950 text-xs font-extrabold shadow-sm">
+                    <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {linkedAchievement.rankAward}
+                      {linkedAchievement.level ? ` • ${linkedAchievement.level}` : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
             )}
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-heading font-extrabold text-white leading-tight max-w-4xl">
@@ -321,13 +385,35 @@ export const NewsDetailPage = () => {
         </section>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <Link
-            to="/news"
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:underline mb-6"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Daftar Berita</span>
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div className="flex flex-wrap items-center gap-4">
+              {linkedAchievement && (
+                <Link
+                  to="/prestasi"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:underline"
+                >
+                  <Trophy className="w-4 h-4" aria-hidden="true" />
+                  <span>Kembali ke Semua Prestasi</span>
+                </Link>
+              )}
+              <Link
+                to="/news"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:underline"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali ke Daftar Berita</span>
+              </Link>
+            </div>
+            {linkedAchievement?.category && (
+              <Link
+                to={`/prestasi?kategori=${encodeURIComponent(linkedAchievement.category)}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-xs font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:bg-[#E8F1EA] transition-colors"
+              >
+                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Kategori: {linkedAchievement.category}</span>
+              </Link>
+            )}
+          </div>
 
           {queryAll.isLoading ? (
             <div className="flex flex-col lg:flex-row gap-8">
@@ -360,15 +446,43 @@ export const NewsDetailPage = () => {
               {/* Article Main Content Card */}
               <article className="flex-1 min-w-0 bg-white dark:bg-background-dark-elevated rounded-3xl overflow-hidden shadow-sm border border-border-light dark:border-border-dark">
                 {article.imageUrl && (
-                  <div className="w-full max-h-[520px] bg-[#F6F7F2] dark:bg-background-dark border-b border-border-light dark:border-border-dark overflow-hidden flex items-center justify-center">
-                    <img
-                      src={resolveAssetUrl(article.imageUrl)}
-                      alt={article.title}
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                      className="w-full max-h-[520px] object-contain"
-                    />
+                  achievementDocs.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(0)}
+                      aria-label={`Perbesar gambar berita: ${article.title}`}
+                      className="group relative w-full max-h-[520px] bg-[#F6F7F2] dark:bg-background-dark border-b border-border-light dark:border-border-dark overflow-hidden flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#145C3B]"
+                    >
+                      <img
+                        src={resolveAssetUrl(article.imageUrl)}
+                        alt={article.title}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-full max-h-[520px] object-contain group-hover:scale-[1.01] transition-transform duration-300"
+                      />
+                      <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/65 text-white text-xs font-semibold backdrop-blur-sm">
+                        <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                        Perbesar Foto
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="w-full max-h-[520px] bg-[#F6F7F2] dark:bg-background-dark border-b border-border-light dark:border-border-dark overflow-hidden flex items-center justify-center">
+                      <img
+                        src={resolveAssetUrl(article.imageUrl)}
+                        alt={article.title}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-full max-h-[520px] object-contain"
+                      />
+                    </div>
+                  )
+                )}
+
+                {linkedAchievement && (
+                  <div className="px-6 sm:px-8 lg:px-10 pt-6 sm:pt-8">
+                    <AchievementInfoCard item={linkedAchievement} />
                   </div>
                 )}
 
@@ -413,6 +527,15 @@ export const NewsDetailPage = () => {
                   `}</style>
                   <SafeHtml content={article.content} />
                 </div>
+
+                {linkedAchievement && achievementDocs.length > 0 && (
+                  <div className="px-6 sm:px-8 lg:px-10 pb-8 sm:pb-10">
+                    <AchievementDocumentationGallery
+                      images={achievementDocs}
+                      onOpenLightbox={setLightboxIndex}
+                    />
+                  </div>
+                )}
               </article>
 
               {/* Editorial Sidebar */}
@@ -613,7 +736,7 @@ export const NewsDetailPage = () => {
                     </li>
                     <li>
                       <Link
-                        to="/news?kategori=Akademik"
+                        to="/prestasi"
                         className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-background-dark-elevated hover:border-primary/40 border border-transparent transition-colors shadow-sm text-xs font-semibold text-text-primary dark:text-text-darkPrimary"
                       >
                         <Trophy className="w-4 h-4 text-[#145C3B] shrink-0" />
@@ -636,10 +759,23 @@ export const NewsDetailPage = () => {
               </aside>
             </div>
           )}
+
+          {relatedAchievements.length > 0 && (
+            <div className="mt-10">
+              <RelatedAchievementsSection items={relatedAchievements} />
+            </div>
+          )}
         </div>
       </main>
 
       <FooterWithSettings />
+
+      <AchievementLightboxModal
+        images={achievementDocs}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onChangeIndex={setLightboxIndex}
+      />
     </div>
   );
 };

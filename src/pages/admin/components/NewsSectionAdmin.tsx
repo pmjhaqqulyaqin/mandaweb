@@ -7,12 +7,14 @@ import {
   Plus,
   Save,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminDashboardApi } from '../../../lib/adminApi';
 import { resolveAssetUrl } from '../../../lib/api';
 import SafeHtml from '../../../components/SafeHtml';
+import { NEWS_PREFILL_STORAGE_KEY } from './AchievementsSectionAdmin';
 import {
   AdminBadge,
   AdminButton,
@@ -67,6 +69,7 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
   const [excerpt, setExcerpt] = useState('');
   const [content, setContent] = useState('');
   const [saving, setSaving] = useState(false);
+  const [linkedAchievementId, setLinkedAchievementId] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -106,11 +109,33 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
     setImageUrl('');
     setExcerpt('');
     setContent('');
+    setLinkedAchievementId(null);
     setFormOpen(false);
   }, []);
 
   useEffect(() => {
-    if (openCreateSignal > 0) {
+    let consumedPrefill = false;
+    try {
+      const raw = sessionStorage.getItem(NEWS_PREFILL_STORAGE_KEY);
+      if (raw) {
+        sessionStorage.removeItem(NEWS_PREFILL_STORAGE_KEY);
+        const pre = JSON.parse(raw);
+        if (pre && typeof pre === 'object') {
+          resetForm();
+          setTitle(String(pre.title || ''));
+          setCategory(String(pre.category || 'Academic'));
+          setExcerpt(String(pre.excerpt || ''));
+          setImageUrl(String(pre.imageUrl || ''));
+          setContent(String(pre.content || ''));
+          setLinkedAchievementId(pre.achievementId ? String(pre.achievementId) : null);
+          setFormOpen(true);
+          consumedPrefill = true;
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    if (!consumedPrefill && openCreateSignal > 0) {
       resetForm();
       setFormOpen(true);
     }
@@ -153,8 +178,28 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
         await adminDashboardApi.updateNews(editingId, payload);
         toast.success('Berita berhasil diperbarui.');
       } else {
-        await adminDashboardApi.createNews(payload);
-        toast.success('Berita berhasil diterbitkan.');
+        const created = await adminDashboardApi.createNews(payload);
+        if (linkedAchievementId && created?.id) {
+          try {
+            const list = await adminDashboardApi.listAchievements();
+            const targetAch = Array.isArray(list)
+              ? list.find((a) => a.id === linkedAchievementId)
+              : null;
+            if (targetAch) {
+              await adminDashboardApi.updateAchievement(targetAch.id, {
+                ...targetAch,
+                newsId: created.id,
+              });
+              toast.success('Berita diterbitkan dan otomatis ditautkan ke data prestasi!');
+            } else {
+              toast.success('Berita berhasil diterbitkan.');
+            }
+          } catch {
+            toast.success('Berita diterbitkan (silakan tautkan di menu Prestasi jika belum tersambung).');
+          }
+        } else {
+          toast.success('Berita berhasil diterbitkan.');
+        }
       }
       resetForm();
       load();
@@ -237,6 +282,15 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
                 {status}
               </AdminBadge>
             </div>
+
+            {linkedAchievementId && !editingId && (
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                <Trophy className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  Berita ini dibuat dari data <strong>Kejuaraan &amp; Prestasi</strong> dan akan ditautkan otomatis setelah diterbitkan.
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <AdminField label="Judul Berita" htmlFor="news-title" required>

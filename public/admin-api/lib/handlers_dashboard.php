@@ -19,6 +19,7 @@ function mw_handle_dashboard(string $method, string $subPath): void
         $counts = [
             'news' => (int)$pdo->query('SELECT COUNT(*) FROM site_news')->fetchColumn(),
             'publishedNews' => (int)$pdo->query("SELECT COUNT(*) FROM site_news WHERE status = 'Published'")->fetchColumn(),
+            'achievements' => (int)$pdo->query('SELECT COUNT(*) FROM site_achievements')->fetchColumn(),
             'gallery' => (int)$pdo->query('SELECT COUNT(*) FROM site_gallery')->fetchColumn(),
             'pages' => (int)$pdo->query('SELECT COUNT(*) FROM site_pages')->fetchColumn(),
             'menus' => (int)$pdo->query('SELECT COUNT(*) FROM site_menus')->fetchColumn(),
@@ -128,6 +129,9 @@ function mw_handle_dashboard(string $method, string $subPath): void
             if ($stmt->rowCount() === 0) {
                 mw_error('Berita tidak ditemukan.', 404);
             }
+            // Detach deleted news from achievements cleanly so cards automatically fall back to /prestasi/:slug
+            $pdo->prepare('UPDATE site_achievements SET news_id = NULL, updated_at = ? WHERE news_id = ?')
+                ->execute([mw_now_iso(), $id]);
             mw_audit_log($admin['id'], $admin['username'], 'NEWS_DELETED', 'news', $id);
             mw_json(['message' => 'Berita berhasil dihapus.']);
         }
@@ -616,6 +620,11 @@ function mw_handle_dashboard(string $method, string $subPath): void
     // ── PPDB / PMB CONFIGURATION ──
     if ($subPath === '/dashboard/ppdb') {
         mw_handle_ppdb_dashboard($pdo, $admin, $method);
+    }
+
+    // ── ACHIEVEMENTS (KEJUARAAN & PRESTASI) CRUD ──
+    if (mw_handle_achievements_dashboard($pdo, $admin, $method, $subPath)) {
+        return;
     }
 
     // ── IMPORT / SYNC LEGACY PUBLIC WEBSITE DATA ──

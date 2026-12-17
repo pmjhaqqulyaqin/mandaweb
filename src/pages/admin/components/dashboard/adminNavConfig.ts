@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Newspaper,
+  Trophy,
   Image as ImageIcon,
   FileText,
   Menu as MenuIcon,
@@ -31,6 +32,15 @@ export const ADMIN_NAV_ITEMS = [
     keywords: 'berita artikel tulis publikasi post prestasi pengumuman',
     icon: Newspaper,
     tintBg: 'bg-sky-100/80 text-sky-700',
+  },
+  {
+    id: 'achievements',
+    label: 'Kejuaraan & Prestasi',
+    shortLabel: 'Prestasi',
+    subtitle: 'Etalase capaian siswa & tautan liputan berita',
+    keywords: 'kejuaraan prestasi juara lomba olimpiade piala medali snbp',
+    icon: Trophy,
+    tintBg: 'bg-amber-100/80 text-amber-700',
   },
   {
     id: 'gallery',

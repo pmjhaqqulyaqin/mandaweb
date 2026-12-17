@@ -68,6 +68,7 @@ export const Footer = ({
     { label: 'Visi & Misi Madrasah', to: '/page/visi-misi' },
     { label: 'Sejarah Singkat', to: '/page/sejarah' },
     { label: 'Berita & Pengumuman', to: '/news' },
+    { label: 'Kejuaraan & Prestasi', to: '/prestasi' },
     { label: 'Galeri Kegiatan', to: '/gallery' },
     { label: 'Keluarga Besar Alumni', to: '/alumni' },
     { label: 'Tim Pengembang Website', to: '/page/tim-pengembang' },

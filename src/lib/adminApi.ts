@@ -146,6 +146,13 @@ export const adminDashboardApi = {
   createGallery: (data: any) => adminFetch<any>('/dashboard/gallery', { method: 'POST', data }),
   updateGallery: (id: string, data: any) => adminFetch<any>(`/dashboard/gallery/${encodeURIComponent(id)}`, { method: 'PUT', data }),
   deleteGallery: (id: string) => adminFetch<any>(`/dashboard/gallery/${encodeURIComponent(id)}`, { method: 'DELETE', data: {} }),
+  // Achievements (Kejuaraan & Prestasi)
+  listAchievements: () => adminFetch<any[]>('/dashboard/achievements'),
+  createAchievement: (data: any) => adminFetch<any>('/dashboard/achievements', { method: 'POST', data }),
+  updateAchievement: (id: string, data: any) =>
+    adminFetch<any>(`/dashboard/achievements/${encodeURIComponent(id)}`, { method: 'PUT', data }),
+  deleteAchievement: (id: string) =>
+    adminFetch<any>(`/dashboard/achievements/${encodeURIComponent(id)}`, { method: 'DELETE', data: {} }),
   // Pages
   listPages: () => adminFetch<any[]>('/dashboard/pages'),
   createPage: (data: any) => adminFetch<any>('/dashboard/pages', { method: 'POST', data }),

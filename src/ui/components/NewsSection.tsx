@@ -103,9 +103,15 @@ export const NewsSection = ({ items = [], onReadMore }: NewsSectionProps) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7">
             {/* Lead Editorial Featured Story */}
             {leadNews && (
-              <article
-                onClick={() => handleOpen(leadNews.id)}
-                className="lg:col-span-6 group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col"
+              <Link
+                to={`/news/${leadNews.id}`}
+                onClick={(e) => {
+                  if (onReadMore) {
+                    e.preventDefault();
+                    handleOpen(leadNews.id);
+                  }
+                }}
+                className="lg:col-span-6 group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#145C3B]"
               >
                 <div className="relative w-full aspect-[16/10] bg-[#E8F1EA] dark:bg-background-dark-surface overflow-hidden">
                   <img
@@ -152,16 +158,22 @@ export const NewsSection = ({ items = [], onReadMore }: NewsSectionProps) => {
                     </span>
                   </div>
                 </div>
-              </article>
+              </Link>
             )}
 
             {/* Right Stack: Compact Horizontal Cards */}
             <div className="lg:col-span-6 flex flex-col gap-4">
               {secondaryNews.map((news) => (
-                <article
+                <Link
                   key={news.id}
-                  onClick={() => handleOpen(news.id)}
-                  className="group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark p-3.5 sm:p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all duration-200 flex items-stretch gap-3.5 sm:gap-4"
+                  to={`/news/${news.id}`}
+                  onClick={(e) => {
+                    if (onReadMore) {
+                      e.preventDefault();
+                      handleOpen(news.id);
+                    }
+                  }}
+                  className="group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark p-3.5 sm:p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all duration-200 flex items-stretch gap-3.5 sm:gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#145C3B]"
                 >
                   <div className="w-24 sm:w-32 aspect-[4/3] sm:aspect-square rounded-xl overflow-hidden bg-[#E8F1EA] dark:bg-background-dark-surface shrink-0">
                     <img
@@ -208,7 +220,7 @@ export const NewsSection = ({ items = [], onReadMore }: NewsSectionProps) => {
                       <ArrowUpRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </div>
                   </div>
-                </article>
+                </Link>
               ))}
             </div>
           </div>

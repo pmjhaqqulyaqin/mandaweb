@@ -13,6 +13,8 @@ const NewsDetailPage = React.lazy(() => import('./pages/NewsDetailPage').then(m 
 const GalleryPage = React.lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
 const DynamicPage = React.lazy(() => import('./pages/DynamicPage').then(m => ({ default: m.DynamicPage })));
 const AlumniPage = React.lazy(() => import('./pages/alumni/AlumniPage').then(m => ({ default: m.AlumniPage })));
+const PrestasiPage = React.lazy(() => import('./pages/PrestasiPage').then(m => ({ default: m.PrestasiPage })));
+const PrestasiDetailPage = React.lazy(() => import('./pages/PrestasiDetailPage').then(m => ({ default: m.PrestasiDetailPage })));
 const PPDBInfoPage = React.lazy(() => import('./pages/ppdb/PPDBInfoPage').then(m => ({ default: m.PPDBInfoPage })));
 const MaintenancePage = React.lazy(() => import('./pages/MaintenancePage').then(m => ({ default: m.MaintenancePage })));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
@@ -73,6 +75,12 @@ function AppRoutes() {
           } />
           <Route path="/alumni" element={
             <MaintenanceGuard><AlumniPage /></MaintenanceGuard>
+          } />
+          <Route path="/prestasi" element={
+            <MaintenanceGuard><PrestasiPage /></MaintenanceGuard>
+          } />
+          <Route path="/prestasi/:slug" element={
+            <MaintenanceGuard><PrestasiDetailPage /></MaintenanceGuard>
           } />
 
           {/* ━━ Maintenance Page (direct access) ━━ */}

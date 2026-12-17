@@ -1,153 +1,302 @@
 import { Link } from 'react-router-dom';
-import { Info, User, Trophy, History, Users, Link as LinkIcon, MapPin, Phone, Mail, Facebook, Twitter, Instagram, Globe } from 'lucide-react';
+import {
+  MapPin,
+  Phone,
+  Mail,
+  Facebook,
+  Instagram,
+  Youtube,
+  ExternalLink,
+  Award,
+  ArrowUpRight,
+} from 'lucide-react';
 
 export interface FooterProps {
   schoolName?: string;
+  schoolSubtitle?: string;
   address?: string;
+  districtCity?: string;
+  province?: string;
+  postalCode?: string;
   phone?: string;
   email?: string;
+  npsn?: string;
+  nsm?: string;
+  accreditation?: string;
   logoUrl?: string;
   facebookUrl?: string;
   twitterUrl?: string;
   instagramUrl?: string;
   youtubeUrl?: string;
+  tiktokUrl?: string;
   relatedWebsites?: { label: string; url: string }[];
   footerCreditText?: string;
 }
 
 export const Footer = ({
   schoolName = 'MAN 2 LOMBOK TIMUR',
-  address = 'Jln. Pendidikan No. 1, Selong',
-  phone = '0376-21xxx',
-  email = 'info@mandualotim.sch.id',
+  schoolSubtitle = 'Madrasah Hebat Berprestasi',
+  address = 'Jl. Desa Beririjarak Kec. Wanasaba',
+  districtCity = 'Lombok Timur',
+  province = 'Nusa Tenggara Barat',
+  postalCode = '83651',
+  phone,
+  email,
+  npsn,
+  nsm,
+  accreditation,
   logoUrl,
   facebookUrl,
-  twitterUrl,
   instagramUrl,
   youtubeUrl,
+  tiktokUrl,
   relatedWebsites,
   footerCreditText = 'Humas MAN 2 Lombok Timur',
 }: FooterProps) => {
-  const defaultLinks = [
-    { label: 'Perpustakaan Digital', url: '#' },
-    { label: 'OSIS MAN 2 LOMBOK TIMUR', url: '#' },
-    { label: 'E-Learning Madrasah', url: '#' },
+  const defaultRelated = [
+    { label: 'Perpustakaan Manda', url: 'https://perpus.mandualotim.sch.id/' },
+    { label: 'Elearning', url: 'https://elearning.mandualotim.sch.id/' },
+    { label: 'Raport Digital', url: 'https://rdm.mandualotim.sch.id/' },
+    { label: 'Laporan Kinerja Harian', url: 'https://lapkin.mandualotim.sch.id/login' },
   ];
-  const websites = relatedWebsites && relatedWebsites.length > 0 ? relatedWebsites : defaultLinks;
 
-  const socialLinks = [
-    { name: 'Facebook', url: facebookUrl, icon: <Facebook className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
-    { name: 'Twitter', url: twitterUrl, icon: <Twitter className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
-    { name: 'YouTube', url: youtubeUrl, icon: <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
-    { name: 'Instagram', url: instagramUrl, icon: <Instagram className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
+  const websites = relatedWebsites && relatedWebsites.length > 0 ? relatedWebsites : defaultRelated;
+  const fullLocation = [address, districtCity, province, postalCode].filter(Boolean).join(', ');
+
+  const profileLinks = [
+    { label: 'Sambutan Kepala Madrasah', to: '/page/sambutan-kepala-madrasah' },
+    { label: 'Visi & Misi Madrasah', to: '/page/visi-misi' },
+    { label: 'Sejarah Singkat', to: '/page/sejarah' },
+    { label: 'Berita & Pengumuman', to: '/news' },
+    { label: 'Galeri Kegiatan', to: '/gallery' },
+    { label: 'Tim Pengembang Website', to: '/page/tim-pengembang' },
   ];
+
+  const serviceLinks = [
+    { label: 'SALAM MANDA (Layanan Publik)', to: '/page/layanan' },
+    { label: 'Pusat Unduhan Dokumen', to: '/page/unduhan' },
+    { label: 'Info SIMPMB / Penerimaan', to: '/ppdb' },
+    { label: 'Layanan Pengaduan & Tamu', to: '/page/buku-tamu' },
+  ];
+
+  const socialItems = [
+    facebookUrl && facebookUrl !== '#'
+      ? {
+          name: 'Facebook',
+          url: facebookUrl,
+          icon: <Facebook className="w-4 h-4" aria-hidden="true" />,
+        }
+      : null,
+    instagramUrl && instagramUrl !== '#'
+      ? {
+          name: 'Instagram',
+          url: instagramUrl,
+          icon: <Instagram className="w-4 h-4" aria-hidden="true" />,
+        }
+      : null,
+    youtubeUrl && youtubeUrl !== '#'
+      ? {
+          name: 'YouTube',
+          url: youtubeUrl,
+          icon: <Youtube className="w-4 h-4" aria-hidden="true" />,
+        }
+      : null,
+    tiktokUrl && tiktokUrl !== '#'
+      ? {
+          name: 'TikTok',
+          url: tiktokUrl,
+          icon: (
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+            </svg>
+          ),
+        }
+      : null,
+  ].filter(Boolean) as { name: string; url: string; icon: JSX.Element }[];
 
   return (
-    <footer className="bg-white dark:bg-[#050505] border-t border-border-light dark:border-border-dark" aria-labelledby="footer-heading">
-      <h2 id="footer-heading" className="sr-only">Footer</h2>
-      <div className="mx-auto max-w-5xl px-4 pb-3 pt-6 sm:pt-8 lg:pt-10">
-        
-        {/* 3-Column Card Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          
-          {/* Box 1: Tentang */}
-          <div className="border border-emerald-200 dark:border-gray-800 rounded-lg pt-5 px-4 pb-5 flex flex-col items-center min-h-[220px] md:aspect-auto bg-white dark:bg-[#0A0A0A] shadow-sm">
-            <h3 className="flex items-center gap-1.5 text-base font-bold mb-3 border-b border-emerald-200 dark:border-gray-800 w-full pb-2 justify-center text-text-primary dark:text-text-darkPrimary">
-              <Info className="w-4 h-4 text-emerald-600" /> Tentang
-            </h3>
-            <div className="flex flex-col items-center gap-1.5 w-full">
-              <Link to="/page/sambutan-kepala-madrasah" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
-                <User className="w-4 h-4" /> Kepala Madrasah
-              </Link>
-              <Link to="/page/visi-misi" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
-                <Trophy className="w-4 h-4" /> Visi dan Misi
-              </Link>
-              <Link to="/page/sejarah" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
-                <History className="w-4 h-4" /> Sejarah
-              </Link>
-              <Link to="/page/tim-pengembang" className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs">
-                <Users className="w-4 h-4" /> Pengembang Website
-              </Link>
-            </div>
-          </div>
+    <footer className="bg-[#0E442B] text-white border-t border-white/10" aria-labelledby="footer-heading">
+      <h2 id="footer-heading" className="sr-only">
+        Informasi Kaki Halaman {schoolName}
+      </h2>
 
-          {/* Box 2: Website Terkait */}
-          <div className="border border-emerald-200 dark:border-gray-800 rounded-lg pt-5 px-4 pb-5 flex flex-col items-center min-h-[220px] md:aspect-auto bg-white dark:bg-[#0A0A0A] shadow-sm">
-            <h3 className="flex items-center gap-1.5 text-base font-bold mb-3 border-b border-emerald-200 dark:border-gray-800 w-full pb-2 justify-center text-text-primary dark:text-text-darkPrimary">
-              <LinkIcon className="w-4 h-4 text-emerald-600" /> Website Terkait
-            </h3>
-            <div className="flex flex-col items-center gap-1.5 w-full">
-              {websites.map((site, i) => {
-                const hasUrl = Boolean(site.url && site.url !== '#');
-                return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 sm:pt-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+          {/* Col 1: Brand & Official Credentials */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="flex items-center gap-3.5">
+              {logoUrl && (
+                <div className="w-12 h-12 rounded-xl bg-white p-1.5 shadow-sm flex items-center justify-center shrink-0">
+                  <img src={logoUrl} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <h3 className="font-heading font-extrabold text-base sm:text-lg tracking-tight text-white leading-tight">
+                  {schoolName}
+                </h3>
+                <p className="text-xs font-medium text-[#A7F3D0] mt-0.5">{schoolSubtitle}</p>
+              </div>
+            </div>
+
+            <p className="text-sm text-[#D5E6DA] leading-relaxed">
+              Madrasah Aliyah Negeri di bawah naungan Kementerian Agama Kabupaten Lombok Timur yang berdedikasi membina generasi berilmu, berakhlak mulia, dan berdaya saing.
+            </p>
+
+            {/* Institutional Badges */}
+            {(accreditation || npsn || nsm) && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {accreditation && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-[#E8F1EA]">
+                    <Award className="w-3.5 h-3.5 text-[#FDE68A]" aria-hidden="true" />
+                    Akreditasi {accreditation}
+                  </span>
+                )}
+                {npsn && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-medium text-[#E8F1EA]">
+                    NPSN: {npsn}
+                  </span>
+                )}
+                {nsm && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-medium text-[#E8F1EA]">
+                    NSM: {nsm}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Social Links */}
+            {socialItems.length > 0 && (
+              <div className="pt-2 flex flex-wrap items-center gap-2">
+                {socialItems.map((s) => (
                   <a
-                    key={i}
-                    href={hasUrl ? site.url : '#'}
-                    target={hasUrl ? '_blank' : undefined}
-                    rel={hasUrl ? 'noopener noreferrer' : undefined}
-                    className="w-fit bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-800/30 dark:border-emerald-800/50 rounded-md py-1.5 px-3 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm font-medium text-xs text-center"
+                    key={s.name}
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.name}
+                    className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white hover:bg-white hover:text-[#145C3B] transition-colors"
                   >
-                    {site.label}
+                    {s.icon}
                   </a>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Box 3: Identitas & Kontak */}
-          <div className="border border-emerald-200 dark:border-gray-800 rounded-lg pt-5 px-3 sm:px-4 pb-4 flex flex-col items-center text-center min-h-[220px] md:aspect-auto bg-white dark:bg-[#0A0A0A] shadow-sm overflow-hidden">
-            {/* Logo */}
-            <div className="w-12 h-12 shrink-0 bg-gray-100 dark:bg-gray-800 rounded-md flex items-center justify-center mb-1.5 overflow-hidden">
-              {logoUrl ? (
-                <img src={logoUrl} alt="Logo" className="w-full h-full object-contain p-1" />
-              ) : (
-                <span className="text-xs text-gray-400">Logo</span>
+          {/* Col 2: Tentang & Informasi */}
+          <div className="lg:col-span-3 space-y-3.5">
+            <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#A7F3D0]">
+              Profil & Publikasi
+            </h3>
+            <ul className="space-y-2.5">
+              {profileLinks.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className="inline-flex items-center gap-1.5 text-sm text-[#E8F1EA]/90 hover:text-white transition-colors"
+                  >
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Col 3: Layanan & Website Terkait */}
+          <div className="lg:col-span-2 space-y-3.5">
+            <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#A7F3D0]">
+              Layanan & Portal
+            </h3>
+            <ul className="space-y-2.5">
+              {serviceLinks.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className="inline-flex items-center gap-1.5 text-sm text-[#E8F1EA]/90 hover:text-white transition-colors"
+                  >
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            {websites.length > 0 && (
+              <div className="pt-3 border-t border-white/10">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#A7F3D0] mb-2">
+                  Website Terkait
+                </p>
+                <ul className="space-y-2">
+                  {websites.map((site, i) => {
+                    const hasUrl = Boolean(site.url && site.url !== '#');
+                    return hasUrl ? (
+                      <li key={`${site.label}-${i}`}>
+                        <a
+                          href={site.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#D5E6DA] hover:text-white transition-colors"
+                        >
+                          <span>{site.label}</span>
+                          <ExternalLink className="w-3 h-3 opacity-75 shrink-0" aria-hidden="true" />
+                        </a>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          {/* Col 4: Kontak & Lokasi */}
+          <div className="lg:col-span-3 space-y-3.5">
+            <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#A7F3D0]">
+              Kontak & Lokasi
+            </h3>
+            <div className="space-y-3 text-sm text-[#E8F1EA]/90">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#A7F3D0] shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="leading-relaxed">{fullLocation}</span>
+              </div>
+              {phone && (
+                <a
+                  href={`tel:${phone.replace(/\s+/g, '')}`}
+                  className="flex items-center gap-2.5 hover:text-white transition-colors"
+                >
+                  <Phone className="w-4 h-4 text-[#A7F3D0] shrink-0" aria-hidden="true" />
+                  <span>{phone}</span>
+                </a>
+              )}
+              {email && (
+                <a
+                  href={`mailto:${email}`}
+                  className="flex items-center gap-2.5 hover:text-white transition-colors break-all"
+                >
+                  <Mail className="w-4 h-4 text-[#A7F3D0] shrink-0" aria-hidden="true" />
+                  <span>{email}</span>
+                </a>
               )}
             </div>
-            
-            <h4 className="text-sm sm:text-base font-bold text-text-primary dark:text-text-darkPrimary mb-1.5 leading-tight">
-              {schoolName}
-            </h4>
-            
-            <div className="space-y-2 mb-3 flex-grow flex flex-col justify-center w-full">
-              <p className="flex items-center justify-center gap-2 text-xs sm:text-sm text-text-secondary">
-                <MapPin className="w-4 h-4 shrink-0" />
-                <span className="truncate max-w-[200px] sm:max-w-none">{address}</span>
-              </p>
-              <p className="flex items-center justify-center gap-2 text-xs sm:text-sm text-text-secondary">
-                <Phone className="w-4 h-4 shrink-0" />
-                <span>{phone}</span>
-              </p>
-              <p className="flex items-center justify-center gap-2 text-xs sm:text-sm text-text-secondary">
-                <Mail className="w-4 h-4 shrink-0" />
-                <span>{email}</span>
-              </p>
-            </div>
 
-            {/* Social Media Icons */}
-            <div className="flex gap-1.5 sm:gap-2 justify-center w-full pt-3 border-t border-gray-200 dark:border-gray-800 shrink-0">
-              {socialLinks.map((s, i) => (
-                <a
-                  key={i}
-                  href={s.url || '#'}
-                  target={s.url ? '_blank' : undefined}
-                  rel={s.url ? 'noopener noreferrer' : undefined}
-                  aria-label={s.name}
-                  className="p-1.5 sm:p-2 rounded-md border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-text-secondary hover:text-primary transition-colors"
-                >
-                  {s.icon}
-                </a>
-              ))}
+            <div className="pt-2">
+              <Link
+                to="/page/layanan"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#145C3B] hover:bg-[#E8F1EA] text-xs font-bold shadow-sm transition-colors"
+              >
+                <span>Ajukan Layanan Madrasah</span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             </div>
           </div>
-          
         </div>
-        <div className="mt-4 border-t border-border-light dark:border-border-dark pt-3 sm:mt-5 lg:mt-6 flex flex-col items-center justify-center text-center">
-          <p className="text-xs font-medium leading-5 text-text-primary dark:text-text-darkPrimary">
-            &copy; 2026{new Date().getFullYear() > 2026 ? ` - ${new Date().getFullYear()}` : ''} | Sistem Informasi Manajemen {schoolName}
+
+        {/* Copyright Bottom Strip */}
+        <div className="mt-10 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#C7DCD0] text-center sm:text-left">
+          <p>
+            &copy; 2026{new Date().getFullYear() > 2026 ? `–${new Date().getFullYear()}` : ''} Sistem Informasi Manajemen{' '}
+            <span className="font-semibold text-white">{schoolName}</span>
           </p>
-          <p className="text-xs leading-5 text-text-secondary mt-0.5">
-            Powered by <span className="font-semibold text-text-primary dark:text-text-darkPrimary">{footerCreditText}</span> Created by <span className="text-green-500">❤</span>
+          <p>
+            Dikelola oleh <span className="font-semibold text-white">{footerCreditText}</span>
           </p>
         </div>
       </div>

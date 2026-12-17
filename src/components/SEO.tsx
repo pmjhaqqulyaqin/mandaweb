@@ -9,42 +9,68 @@ interface SEOProps {
   url?: string;
   imageUrl?: string;
   isArticle?: boolean;
+  authorName?: string;
+  publishedTime?: string;
   noIndex?: boolean;
 }
 
-export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = false, noIndex = false }: SEOProps) => {
+export const SEO = ({
+  title,
+  description,
+  keywords,
+  url,
+  imageUrl,
+  isArticle = false,
+  authorName,
+  publishedTime,
+  noIndex = false,
+}: SEOProps) => {
   const { get } = useSiteSettings();
 
   const siteName = get('school_name') || 'MAN 2 Lombok Timur';
   const defaultTitle = `${siteName} - Madrasah Berprestasi`;
   const finalTitle = title ? `${title} - ${siteName}` : defaultTitle;
 
-  const defaultDesc = `Website resmi ${siteName}, madrasah berprestasi di bawah naungan Kementerian Agama Kabupaten Lombok Timur. Berlokasi strategis di kecamatan Wanasaba.`;
+  const defaultDesc =
+    get('site_description') ||
+    `Website resmi ${siteName}, madrasah berprestasi di bawah naungan Kementerian Agama Kabupaten Lombok Timur. Berlokasi strategis di Kecamatan Wanasaba.`;
   const finalDesc = description || defaultDesc;
 
-  const defaultKeywords = 'MAN 2 Lombok Timur, Lombok Timur, Madrasah di Lombok Timur, Madrasah berprestasi, Kementerian Agama Kabupaten Lombok Timur, Wanasaba, man 2 lotim, manda';
+  const defaultKeywords =
+    get('meta_keywords') ||
+    'MAN 2 Lombok Timur, Lombok Timur, Madrasah di Lombok Timur, Madrasah berprestasi, Kementerian Agama Kabupaten Lombok Timur, Wanasaba, man 2 lotim, manda';
   const finalKeywords = keywords ? `${keywords}, ${defaultKeywords}` : defaultKeywords;
 
   const finalUrl = url || (typeof window !== 'undefined' ? window.location.href : 'https://mandualotim.sch.id');
-  const canonicalUrl = url || (typeof window !== 'undefined'
-    ? `https://mandualotim.sch.id${window.location.pathname === '/' ? '' : window.location.pathname}`
-    : 'https://mandualotim.sch.id');
+  const canonicalUrl =
+    url ||
+    (typeof window !== 'undefined'
+      ? `https://mandualotim.sch.id${window.location.pathname === '/' ? '' : window.location.pathname}`
+      : 'https://mandualotim.sch.id');
+
   const logoUrlRaw = get('logo_url');
   const resolvedLogo = logoUrlRaw ? resolveAssetUrl(logoUrlRaw) : '';
-  const finalImage = imageUrl || resolvedLogo || '/hero-bg.png';
-  const address = get('address') || 'Wanasaba, Beririjarak';
+  const finalImage = imageUrl ? resolveAssetUrl(imageUrl) : resolvedLogo || 'https://mandualotim.sch.id/hero-building.webp';
+  const address = get('address') || 'Jl. Desa Beririjarak Kec. Wanasaba';
+  const district = get('district_city') || 'Lombok Timur';
+  const province = get('province') || 'Nusa Tenggara Barat';
+  const postalCode = get('postal_code') || '83651';
+  const phone = get('phone') || undefined;
+  const email = get('email') || undefined;
 
   const schemaOrgJSONLD = isArticle
     ? {
         '@context': 'https://schema.org',
         '@type': 'NewsArticle',
         headline: title || finalTitle,
+        description: finalDesc,
         image: [finalImage],
-        author: [{ '@type': 'Person', name: 'Admin MAN 2' }],
+        ...(publishedTime ? { datePublished: publishedTime } : {}),
+        author: [{ '@type': 'Person', name: authorName || `Tim Humas ${siteName}` }],
         publisher: {
           '@type': 'EducationalOrganization',
           name: siteName,
-          logo: { '@type': 'ImageObject', url: resolvedLogo },
+          logo: resolvedLogo ? { '@type': 'ImageObject', url: resolvedLogo } : undefined,
         },
         mainEntityOfPage: { '@type': 'WebPage', '@id': finalUrl },
       }
@@ -53,13 +79,16 @@ export const SEO = ({ title, description, keywords, url, imageUrl, isArticle = f
         '@type': 'EducationalOrganization',
         name: siteName,
         url: 'https://mandualotim.sch.id',
-        logo: resolvedLogo,
+        logo: resolvedLogo || undefined,
         description: finalDesc,
+        ...(phone ? { telephone: phone } : {}),
+        ...(email ? { email } : {}),
         address: {
           '@type': 'PostalAddress',
           streetAddress: address,
-          addressLocality: 'Wanasaba',
-          addressRegion: 'Lombok Timur',
+          addressLocality: district,
+          addressRegion: province,
+          postalCode,
           addressCountry: 'ID',
         },
         sameAs: [

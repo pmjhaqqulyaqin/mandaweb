@@ -2,16 +2,121 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --primary: #145C3B;
+  --primary-rgb: 20, 92, 59;
+  --manda-primary: #145C3B;
+  --manda-primary-dark: #0E442B;
+  --manda-secondary: #26764F;
+  --manda-surface-tint: #E8F1EA;
+  --manda-bg-warm: #F6F7F2;
+  --manda-ink: #26352D;
+  --manda-muted: #68736C;
+  --manda-border: #DDE5DF;
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 @layer base {
   html {
     font-family: 'Inter', system-ui, sans-serif;
+    scroll-behavior: smooth;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   }
+}
+
+/* Editorial Institutional Prose for CMS Pages & News Content */
+.manda-prose {
+  color: #26352D;
+  line-height: 1.75;
+  font-size: 1rem;
+}
+.dark .manda-prose {
+  color: #E2ECE6;
+}
+.manda-prose h1,
+.manda-prose h2,
+.manda-prose h3,
+.manda-prose h4 {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  color: #145C3B;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  line-height: 1.3;
+}
+.dark .manda-prose h1,
+.dark .manda-prose h2,
+.dark .manda-prose h3,
+.dark .manda-prose h4 {
+  color: #6EE7B7;
+}
+.manda-prose h2 { font-size: 1.375rem; }
+.manda-prose h3 { font-size: 1.15rem; }
+.manda-prose p { margin-bottom: 1rem; }
+.manda-prose ul, .manda-prose ol {
+  margin-bottom: 1rem;
+  padding-left: 1.4rem;
+}
+.manda-prose ul { list-style-type: disc; }
+.manda-prose ol { list-style-type: decimal; }
+.manda-prose li { margin-bottom: 0.4rem; }
+.manda-prose blockquote {
+  border-left: 4px solid #145C3B;
+  background: #E8F1EA;
+  padding: 0.9rem 1.25rem;
+  border-radius: 0 0.75rem 0.75rem 0;
+  margin: 1.25rem 0;
+  font-style: italic;
+  color: #26352D;
+}
+.dark .manda-prose blockquote {
+  background: #17261E;
+  color: #D1FAE5;
+  border-left-color: #26764F;
+}
+.manda-prose a {
+  color: #145C3B;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+.dark .manda-prose a {
+  color: #6EE7B7;
+}
+.manda-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.875rem;
+  margin: 1.25rem auto;
+}
+.manda-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  display: block;
+  overflow-x: auto;
+  font-size: 0.925rem;
+}
+.manda-prose th, .manda-prose td {
+  border: 1px solid #DDE5DF;
+  padding: 0.625rem 0.875rem;
+  text-align: left;
+}
+.manda-prose th {
+  background: #E8F1EA;
+  color: #145C3B;
+  font-weight: 700;
+}
+.dark .manda-prose th, .dark .manda-prose td {
+  border-color: #25382E;
+}
+.dark .manda-prose th {
+  background: #17261E;
+  color: #6EE7B7;
 }
 
 /* Smart Art Graphics Styles (CMS Dynamic Pages) */

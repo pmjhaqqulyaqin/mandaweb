@@ -111,7 +111,7 @@ export const AnnouncementPopup: React.FC = () => {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="h-1.5 bg-gradient-to-r from-amber-400 via-emerald-500 to-blue-500 shrink-0" />
+        <div className="h-1.5 bg-gradient-to-r from-[#0E442B] via-[#145C3B] to-[#26764F] shrink-0" />
         <button
           onClick={handleDismiss}
           aria-label="Tutup popup pengumuman"
@@ -131,23 +131,23 @@ export const AnnouncementPopup: React.FC = () => {
                   loading="eager"
                 />
               ) : (
-                <div className="w-full h-64 bg-gradient-to-br from-emerald-50 to-blue-50 flex items-center justify-center">
-                  <Megaphone className="w-16 h-16 text-emerald-300" />
+                <div className="w-full h-64 bg-gradient-to-br from-[#E8F1EA] to-[#F6F7F2] flex items-center justify-center">
+                  <Megaphone className="w-16 h-16 text-[#145C3B]/40" />
                 </div>
               )}
             </div>
           ) : (
             <div className="px-5 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-[#145C3B] to-[#26764F] flex items-center justify-center shadow-lg shadow-[#145C3B]/20">
                 <Megaphone className="w-6 h-6 sm:w-7 sm:h-7 text-white" strokeWidth={1.5} />
               </div>
-              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] mb-1 text-emerald-600 text-center">
-                Pengumuman
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] mb-1 text-[#145C3B] text-center">
+                Pengumuman Resmi
               </p>
-              <h2 id="announcement-popup-title" className="text-lg sm:text-xl font-black text-gray-900 leading-tight tracking-tight text-center mb-2">
+              <h2 id="announcement-popup-title" className="text-lg sm:text-xl font-heading font-extrabold text-[#26352D] leading-tight tracking-tight text-center mb-2">
                 {current.title}
               </h2>
-              <div className="w-10 h-0.5 mx-auto my-3 rounded-full bg-gradient-to-r from-amber-400 to-emerald-500" />
+              <div className="w-10 h-0.5 mx-auto my-3 rounded-full bg-gradient-to-r from-[#145C3B] to-[#26764F]" />
               {current.imageUrl && (
                 <div className="mb-4 rounded-xl overflow-hidden shadow-md">
                   <img
@@ -175,7 +175,7 @@ export const AnnouncementPopup: React.FC = () => {
                   href={resolvedLinkUrl}
                   target={resolvedLinkUrl.startsWith('http') ? '_blank' : '_self'}
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-500 to-blue-600 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#145C3B] hover:bg-[#0E442B] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
                   onClick={handleDismiss}
                 >
                   {current.linkLabel || 'Selengkapnya'}
@@ -207,7 +207,7 @@ export const AnnouncementPopup: React.FC = () => {
                       onClick={() => setCurrentIndex(idx)}
                       className={`rounded-full transition-all duration-300 ${
                         idx === currentIndex
-                          ? 'w-5 h-1.5 bg-gradient-to-r from-emerald-500 to-blue-500'
+                          ? 'w-5 h-1.5 bg-[#145C3B]'
                           : 'w-1.5 h-1.5 bg-gray-300 hover:bg-gray-400'
                       }`}
                       aria-label={`Pengumuman ${idx + 1}`}

@@ -214,6 +214,18 @@ export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: 
   const arcEnd = 80;    // degrees
   const arcStep = (arcEnd - arcStart) / (totalButtons - 1);
 
+  const [isCompact, setIsCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = () => setIsCompact(mq.matches);
+    onChange();
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
   // Completely hidden when modal or admin route is active
   if (isHiddenByModal || isHiddenByAdminRoute) return null;
 
@@ -231,25 +243,24 @@ export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: 
       />
 
       <div
-        className="fab-container fixed top-1/2 z-[9999] print:hidden"
+        className="fab-container fixed bottom-5 left-4 sm:bottom-auto sm:top-1/2 sm:left-5 z-[9999] print:hidden"
         style={{
-          left: '20px',
-          right: 'auto',
           transform: isVisible
-            ? 'translateY(-50%) translateX(0)'
-            : 'translateY(-50%) translateX(-80px)',
+            ? 'translateY(0) translateX(0)'
+            : 'translateY(0) translateX(-80px)',
           transition: 'transform 350ms cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
+      <div className="relative sm:-translate-y-1/2">
       {/* Main Toggle Button */}
       <button
         onClick={toggleMenu}
-        aria-label={isOpen ? 'Tutup menu' : 'Buka menu'}
-        className="relative w-11 h-11 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500"
+        aria-label={isOpen ? 'Tutup menu cepat' : 'Buka menu cepat'}
+        className="relative w-11 h-11 rounded-2xl shadow-lg border border-white/25 flex items-center justify-center transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
         style={{
           background: isOpen
-            ? 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)'
-            : 'linear-gradient(135deg, #065f46 0%, #059669 100%)',
+            ? 'linear-gradient(135deg, #991B1B 0%, #DC2626 100%)'
+            : 'linear-gradient(135deg, #0E442B 0%, #145C3B 55%, #26764F 100%)',
         }}
       >
         <span
@@ -267,22 +278,25 @@ export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: 
         </span>
       </button>
 
-      {/* Action Buttons — semi-circular arc */}
+      {/* Action Buttons — upward quadrant on mobile (-88°..0°), semi-circular arc on desktop */}
       {actions.map((action, i) => {
-        const angleDeg = arcStart + i * arcStep;
+        const startDeg = isCompact ? -88 : arcStart;
+        const endDeg = isCompact ? 0 : arcEnd;
+        const stepDeg = (endDeg - startDeg) / (totalButtons - 1);
+        const angleDeg = startDeg + i * stepDeg;
         const angleRad = (angleDeg * Math.PI) / 180;
-        const x = Math.cos(angleRad) * RADIUS;
-        const y = Math.sin(angleRad) * RADIUS;
+        const r = isCompact ? 105 : RADIUS;
+        const x = Math.cos(angleRad) * r;
+        const y = Math.sin(angleRad) * r;
 
         return (
           <div
             key={action.id}
             className="absolute group"
             style={{
-              // Position relative to the center of the main button
               left: '50%',
               top: '50%',
-              marginLeft: '-20px', // half of w-10 (40px)
+              marginLeft: '-20px',
               marginTop: '-20px',
               opacity: isOpen ? 1 : 0,
               transform: isOpen
@@ -297,7 +311,7 @@ export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: 
               aria-label={action.label}
               className="w-10 h-10 rounded-full shadow-lg flex items-center justify-center text-white transition-all duration-200 hover:scale-110 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500"
               style={{
-                background: 'linear-gradient(135deg, #065f46 0%, #059669 100%)',
+                background: 'linear-gradient(135deg, #0E442B 0%, #145C3B 55%, #26764F 100%)',
               }}
             >
               {action.icon}
@@ -310,6 +324,7 @@ export function FloatingActionButton({ developerUrl = '/page/tim-pengembang' }: 
           </div>
         );
       })}
+      </div>
       </div>
     </>
   );

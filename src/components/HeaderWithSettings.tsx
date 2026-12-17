@@ -23,8 +23,8 @@ export const HeaderWithSettings = () => {
   const buildMenuTree = (menuList: any[]) => {
     const map = new Map();
     const roots: any[] = [];
-    menuList.forEach(m => map.set(m.id, { ...m, children: [] }));
-    menuList.forEach(m => {
+    menuList.forEach((m) => map.set(m.id, { ...m, children: [] }));
+    menuList.forEach((m) => {
       if (!m.isActive) return;
       if (m.parentId) {
         const parent = map.get(m.parentId);
@@ -34,7 +34,7 @@ export const HeaderWithSettings = () => {
       }
     });
     roots.sort((a, b) => a.order - b.order);
-    roots.forEach(r => r.children.sort((a: any, b: any) => a.order - b.order));
+    roots.forEach((r) => r.children.sort((a: any, b: any) => a.order - b.order));
     return roots;
   };
 
@@ -51,6 +51,8 @@ export const HeaderWithSettings = () => {
   return (
     <Header
       schoolName={schoolName}
+      schoolSubtitle={get('school_subtitle') || 'Madrasah Hebat Berprestasi'}
+      accreditation={get('accreditation') || 'A'}
       logoUrl={resolvedLogo}
       address={fullAddress}
       phone={get('phone')}

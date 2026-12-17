@@ -1,4 +1,5 @@
-import { GallerySection } from '@/ui';
+import { Images } from 'lucide-react';
+import { GallerySection, PageHero } from '@/ui';
 import { useGallery } from '../hooks/api/useGallery';
 import { useSiteSettings } from '../hooks/api/useSettings';
 import { FooterWithSettings } from '../components/FooterWithSettings';
@@ -15,7 +16,7 @@ export const GalleryPage = () => {
     imageUrl: g.url,
     title: g.title,
     description: g.description || '',
-    category: 'General',
+    category: g.category || 'Umum',
   }));
 
   const socialLinks = {
@@ -27,31 +28,29 @@ export const GalleryPage = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50 dark:bg-[#050505] transition-colors duration-300">
-      <SEO title="Galeri Kegiatan" description="Dokumentasi visual prestasi dan kegiatan siswa MAN 2 Lombok Timur." />
+    <div className="flex flex-col min-h-screen bg-[#F6F7F2] dark:bg-background-dark transition-colors duration-300">
+      <SEO
+        title="Galeri Kegiatan"
+        description="Dokumentasi visual prestasi dan kegiatan siswa MAN 2 Lombok Timur."
+      />
       <HeaderWithSettings />
 
       <main className="flex-1">
-        <div className="bg-white dark:bg-[#0a0a0a] border-b border-border-light dark:border-border-dark py-16 transition-colors duration-300">
-          <div className="max-w-5xl mx-auto px-6 text-center">
-            <h1 className="text-4xl font-heading font-bold text-text-primary dark:text-text-darkPrimary mb-4">
-              Galeri MAN 2 Lombok Timur
-            </h1>
-            <p className="text-lg text-text-secondary max-w-2xl mx-auto">
-              Rekam jejak visual prestasi akademik, kegiatan keagamaan, olahraga, seni, dan kehidupan madrasah.
-            </p>
-          </div>
-        </div>
+        <PageHero
+          eyebrow="Dokumentasi Resmi"
+          title="Galeri MAN 2 Lombok Timur"
+          subtitle="Rekam jejak visual prestasi akademik, kegiatan keagamaan, olahraga, seni, dan kehidupan belajar di lingkungan madrasah."
+          icon={<Images className="w-3.5 h-3.5" />}
+          breadcrumbs={[{ label: 'Galeri Kegiatan' }]}
+        />
 
-        <div className="pb-12">
-          {galleryQuery.isLoading ? (
-            <div className="flex items-center justify-center py-20">
-              <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent" />
-            </div>
-          ) : (
-            <GallerySection items={galleryItems} socialLinks={socialLinks} />
-          )}
-        </div>
+        {galleryQuery.isLoading ? (
+          <div className="flex items-center justify-center py-24">
+            <div className="w-10 h-10 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+          </div>
+        ) : (
+          <GallerySection items={galleryItems} socialLinks={socialLinks} />
+        )}
       </main>
 
       <FooterWithSettings />

@@ -1,155 +1,218 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { Newspaper, Calendar, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { resolveAssetUrl } from '@/lib/api';
-// Struktur data berita
+import { EditorialEmptyState } from './EditorialEmptyState';
+
 export interface NewsItem {
   id: string;
   title: string;
   excerpt: string;
   imageUrl: string;
+  category?: string;
+  publishDate?: string;
   categoryIcon?: React.ReactNode;
 }
-
-const dummyNews: NewsItem[] = [
-  {
-    id: '1',
-    title: 'Pengumuman Libur Semester Ganjil',
-    excerpt: 'Diberitahukan kepada seluruh siswa dan orang tua, libur semester ganjil akan dimulai sesuai kalender akademik mulai tanggal 18 Desember hingga awal tahun depan. Harap persiapkan diri untuk remedial bagi yang membutuhkan.',
-    imageUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=600&auto=format&fit=crop',
-    categoryIcon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
-    )
-  },
-  {
-    id: '2',
-    title: 'Prestasi Gemilang Siswa di Olimpiade Sains Nasional',
-    excerpt: 'Kabar membanggakan! Tim perwakilan sains sekolah kita berhasil menyabet medali emas di tingkat nasional setelah melalui persaingan sengit selama 3 hari berturut-turut. Selamat kepada para peraih medali.',
-    imageUrl: 'https://images.unsplash.com/photo-1567168544813-cc03465b4fa8?q=80&w=600&auto=format&fit=crop',
-    categoryIcon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-    )
-  },
-  {
-    id: '3',
-    title: 'Pembaruan Kurikulum dan Sosialisasi Tahun Ajaran Baru',
-    excerpt: 'Tahun ajaran depan akan menerapkan kurikulum baru sesuai arahan kementerian. Pihak sekolah akan menggelar sosialisasi daring untuk orang tua murid agar dapat memahami metode pembelajaran yang dianut.',
-    imageUrl: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=600&auto=format&fit=crop',
-    categoryIcon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    )
-  }
-];
 
 interface NewsSectionProps {
   items?: NewsItem[];
   onReadMore?: (id: string) => void;
 }
 
-export const NewsSection = ({ items, onReadMore }: NewsSectionProps) => {
-  const newsList = items && items.length > 0 ? items : dummyNews;
-  // Gunakan ref untuk mengambil elemen kontainer scroll
-  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+const formatNewsCategory = (cat?: string) => {
+  if (!cat) return 'Berita';
+  const normalized = cat.toLowerCase();
+  if (normalized === 'academic') return 'Akademik';
+  if (normalized === 'event') return 'Kegiatan';
+  if (normalized === 'alert') return 'Pengumuman';
+  if (normalized === 'general') return 'Umum';
+  return cat;
+};
 
-  const scrollLeft = () => {
-    if (scrollContainerRef.current) {
-      // Dapatkan lebar satu kartu + gap
-      const scrollAmount = scrollContainerRef.current.firstElementChild?.clientWidth || 300;
-      scrollContainerRef.current.scrollBy({ left: -(scrollAmount + 32), behavior: 'smooth' }); // 32 adalah nilai gap-8 (2rem)
-    }
-  };
+const formatDateShort = (dateStr?: string) => {
+  if (!dateStr) return null;
+  try {
+    return new Date(dateStr).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return null;
+  }
+};
 
-  const scrollRight = () => {
-    if (scrollContainerRef.current) {
-      const scrollAmount = scrollContainerRef.current.firstElementChild?.clientWidth || 300;
-      scrollContainerRef.current.scrollBy({ left: scrollAmount + 32, behavior: 'smooth' });
+export const NewsSection = ({ items = [], onReadMore }: NewsSectionProps) => {
+  const leadNews = items[0];
+  const secondaryNews = items.slice(1, 5);
+
+  const handleOpen = (id: string) => {
+    if (onReadMore) {
+      onReadMore(id);
+    } else {
+      window.location.href = `/news/${id}`;
     }
   };
 
   return (
-    <section id="news" className="py-6 sm:py-8 bg-background-light dark:bg-background-dark relative overflow-hidden">
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-border-light dark:via-border-dark to-transparent" />
-      
-      <div className="mx-auto max-w-6xl px-4 lg:px-6">
-        <div className="mx-auto max-w-2xl sm:text-center">
-          <h2 className="text-xs font-semibold leading-6 text-primary uppercase tracking-wider">Berita Terbaru</h2>
-          <p className="mt-1 text-xl font-heading font-bold tracking-tight text-text-primary dark:text-text-darkPrimary sm:text-2xl text-balance">
-            Informasi Terupdate Seputar Sekolah
-          </p>
-        </div>
-        <div className="mx-auto mt-6 sm:mt-10 relative max-w-5xl group">
-          {/* Slider Container */}
-          <div 
-            ref={scrollContainerRef}
-            className="flex gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory pb-4 pt-2 -mx-3 px-3 scrollbar-hide"
-            style={{ msOverflowStyle: 'none', scrollbarWidth: 'none' }}
+    <section
+      id="news"
+      className="py-12 sm:py-16 lg:py-20 bg-[#F6F7F2] dark:bg-background-dark border-b border-border-light dark:border-border-dark"
+      aria-labelledby="news-heading"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Section Editorial Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#26764F] dark:text-[#6EE7B7]">
+              Kabar & Publikasi Madrasah
+            </p>
+            <h2
+              id="news-heading"
+              className="mt-1.5 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-text-primary dark:text-text-darkPrimary"
+            >
+              Berita & Informasi Terkini
+            </h2>
+          </div>
+
+          <Link
+            to="/news"
+            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:bg-[#E8F1EA] transition-colors shadow-sm"
           >
-            {newsList.map((news) => (
-              <div key={news.id} className="snap-start w-[85vw] sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] shrink-0 flex flex-col bg-white dark:bg-[#111] p-4 shadow-sm ring-1 ring-border-light dark:ring-border-dark rounded-xl hover:-translate-y-1 hover:shadow-md transition-all">
-                <dt className="flex items-center gap-x-2 text-sm font-semibold leading-6 text-text-primary dark:text-text-darkPrimary">
-                  <div className="h-8 w-8 flex items-center justify-center rounded-md bg-primary/10 text-primary shrink-0">
-                    {news.categoryIcon || (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
-                    )}
+            <span>Lihat Semua Berita</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* Content: Editorial Magazine Hierarchy OR Clean Empty State (Zero Unsplash Stock) */}
+        {items.length === 0 ? (
+          <EditorialEmptyState
+            title="Belum Ada Berita Terbaru"
+            description="Publikasi berita dan pengumuman resmi madrasah akan tampil secara otomatis di halaman ini setelah diterbitkan oleh tim redaksi."
+            icon={<Newspaper className="w-6 h-6" />}
+            action={
+              <Link
+                to="/news"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary-hover transition-colors"
+              >
+                Buka Arsip Berita
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7">
+            {/* Lead Editorial Featured Story */}
+            {leadNews && (
+              <article
+                onClick={() => handleOpen(leadNews.id)}
+                className="lg:col-span-6 group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col"
+              >
+                <div className="relative w-full aspect-[16/10] bg-[#E8F1EA] dark:bg-background-dark-surface overflow-hidden">
+                  <img
+                    src={leadNews.imageUrl ? resolveAssetUrl(leadNews.imageUrl) : '/hero-building.webp'}
+                    alt={leadNews.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = '1';
+                        img.src = '/hero-building.webp';
+                      }
+                    }}
+                    className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div className="absolute top-3.5 left-3.5">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#145C3B]/95 backdrop-blur-sm text-white text-xs font-semibold shadow-sm">
+                      {formatNewsCategory(leadNews.category)}
+                    </span>
                   </div>
-                  <span className="line-clamp-2">{news.title}</span>
-                </dt>
-                <dd className="mt-3 flex flex-auto flex-col text-xs leading-5 text-text-secondary">
-                  {/* Thumbnail Gambar Utama Berita */}
-                  {news.imageUrl && (
-                    <div className="w-full aspect-video mb-3 rounded-lg overflow-hidden shrink-0 bg-gray-100 dark:bg-gray-800">
-                      <img
-                        src={resolveAssetUrl(news.imageUrl)}
-                        alt={news.title}
-                        loading="lazy"
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (!img.dataset.fallbackApplied) {
-                            img.dataset.fallbackApplied = '1';
-                            img.src = '/hero-building.webp';
-                          }
-                        }}
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 ease-in-out"
-                      />
+                </div>
+
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  {leadNews.publishDate && (
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary dark:text-text-darkSecondary mb-2.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#26764F]" aria-hidden="true" />
+                      <span>{formatDateShort(leadNews.publishDate)}</span>
                     </div>
                   )}
-                  {/* Intisari Berita */}
-                  <p className="flex-auto text-justify line-clamp-4">{news.excerpt}</p>
-                  
-                  {/* Read More Link */}
-                  <div 
-                    className="mt-3 flex items-center text-primary text-xs font-medium hover:text-primary/80 transition-colors group cursor-pointer w-fit"
-                    onClick={() => onReadMore?.(news.id)}
-                  >
-                    Baca Selengkapnya
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1 group-hover:translate-x-1 transition-transform">
-                      <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
-                    </svg>
+
+                  <h3 className="text-lg sm:text-xl font-heading font-bold text-text-primary dark:text-text-darkPrimary group-hover:text-primary dark:group-hover:text-[#6EE7B7] transition-colors leading-snug line-clamp-3">
+                    {leadNews.title}
+                  </h3>
+
+                  <p className="mt-2.5 text-sm text-text-secondary dark:text-text-darkSecondary leading-relaxed line-clamp-3 flex-1">
+                    {leadNews.excerpt?.trim() ||
+                      'Simak selengkapnya informasi dan liputan kegiatan resmi dari lingkungan MAN 2 Lombok Timur.'}
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-border-light dark:border-border-dark flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] group-hover:gap-2.5 transition-all">
+                      Baca Selengkapnya
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </span>
                   </div>
-                </dd>
-              </div>
-            ))}
+                </div>
+              </article>
+            )}
+
+            {/* Right Stack: Compact Horizontal Cards */}
+            <div className="lg:col-span-6 flex flex-col gap-4">
+              {secondaryNews.map((news) => (
+                <article
+                  key={news.id}
+                  onClick={() => handleOpen(news.id)}
+                  className="group cursor-pointer rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark p-3.5 sm:p-4 shadow-sm hover:shadow-md hover:border-primary/30 transition-all duration-200 flex items-stretch gap-3.5 sm:gap-4"
+                >
+                  <div className="w-24 sm:w-32 aspect-[4/3] sm:aspect-square rounded-xl overflow-hidden bg-[#E8F1EA] dark:bg-background-dark-surface shrink-0">
+                    <img
+                      src={news.imageUrl ? resolveAssetUrl(news.imageUrl) : '/hero-building.webp'}
+                      alt={news.title}
+                      loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = '1';
+                          img.src = '/hero-building.webp';
+                        }
+                      }}
+                      className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+
+                  <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F1EA] dark:bg-[#145C3B]/35 text-[#145C3B] dark:text-[#A7F3D0] text-[11px] font-semibold">
+                          {formatNewsCategory(news.category)}
+                        </span>
+                        {news.publishDate && (
+                          <span className="text-[11px] font-medium text-text-secondary dark:text-text-darkSecondary">
+                            {formatDateShort(news.publishDate)}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-sm sm:text-[15px] font-heading font-bold text-text-primary dark:text-text-darkPrimary group-hover:text-primary dark:group-hover:text-[#6EE7B7] transition-colors leading-snug line-clamp-2">
+                        {news.title}
+                      </h3>
+
+                      {news.excerpt?.trim() && (
+                        <p className="mt-1 text-xs text-text-secondary dark:text-text-darkSecondary line-clamp-2 hidden sm:block">
+                          {news.excerpt}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-center text-xs font-semibold text-[#145C3B] dark:text-[#6EE7B7]">
+                      <span>Baca berita</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
-          
-          {/* Slider Navigation Buttons */}
-          <div className="hidden sm:block z-10 absolute inset-0 pointer-events-none">
-            {/* Tombol Kiri */}
-            <button 
-              onClick={scrollLeft}
-              className={`absolute top-1/2 -left-3 lg:-left-10 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full shadow-md border border-border-light dark:border-border-dark transition-all bg-white text-primary dark:bg-background-dark dark:text-text-darkPrimary hover:scale-110 hover:shadow-lg cursor-pointer pointer-events-auto`}
-              aria-label="Berita Sebelumnya"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            </button>
-            
-            {/* Tombol Kanan */}
-            <button 
-              onClick={scrollRight}
-              className={`absolute top-1/2 -right-3 lg:-right-10 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full shadow-md border border-border-light dark:border-border-dark transition-all bg-white text-primary dark:bg-background-dark dark:text-text-darkPrimary hover:scale-110 hover:shadow-lg cursor-pointer pointer-events-auto`}
-              aria-label="Berita Selanjutnya"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

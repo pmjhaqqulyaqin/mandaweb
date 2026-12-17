@@ -1,13 +1,17 @@
 export { HeroSection } from './components/HeroSection';
+export { InstitutionalIntroSection } from './components/InstitutionalIntroSection';
 export { StatsSection } from './components/StatsSection';
 export { ContactSection } from './components/ContactSection';
 export { Footer } from './components/Footer';
 export { QuickLinksSection } from './components/QuickLinksSection';
-export { Header } from './components/Header';
+export { DigitalServicesShowcase } from './components/DigitalServicesShowcase';
 export { FeaturesSection } from './components/FeaturesSection';
 export { GallerySection } from './components/GallerySection';
 export { NewsSection, type NewsItem } from './components/NewsSection';
 export { FloatingActionButton } from './components/FloatingActionButton';
 export { ScrollToTopButton } from './components/ScrollToTopButton';
 export { Badge } from './components/Badge';
+export { PageBreadcrumb, type BreadcrumbItem } from './components/PageBreadcrumb';
+export { PageHero } from './components/PageHero';
+export { EditorialEmptyState } from './components/EditorialEmptyState';
 export { ThemeProvider, useTheme } from './ThemeContext';

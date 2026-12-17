@@ -14,16 +14,20 @@ const defaultStats: StatItem[] = [
 export const StatsSection = ({ items }: { items?: StatItem[] }) => {
   const stats = items && items.length > 0 ? items : defaultStats;
   return (
-    <section className="bg-white dark:bg-[#0A0A0A] py-8 sm:py-12 border-y border-border-light dark:border-border-dark relative overflow-hidden">
-      <div className="absolute -left-40 top-1/2 -translate-y-1/2 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
-      <div className="mx-auto max-w-4xl px-6 lg:px-8 relative z-10">
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-10 text-center lg:grid-cols-4">
+    <section className="bg-white dark:bg-background-dark-elevated py-12 sm:py-16 border-y border-border-light dark:border-border-dark relative overflow-hidden">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {stats.map((stat, idx) => (
-            <div key={stat.id ?? idx} className="mx-auto flex max-w-xs flex-col gap-y-4">
-              <dt className="text-sm leading-6 text-text-secondary">{stat.name}</dt>
-              <dd className="order-first text-3xl font-heading font-semibold tracking-tight text-text-primary dark:text-text-darkPrimary sm:text-4xl">
+            <div
+              key={stat.id ?? idx}
+              className="rounded-2xl bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark p-6 text-center"
+            >
+              <dd className="text-3xl sm:text-4xl font-heading font-extrabold tracking-tight text-[#145C3B] dark:text-[#6EE7B7] tabular-nums">
                 {stat.value}
               </dd>
+              <dt className="mt-2 text-xs sm:text-sm font-medium text-text-secondary dark:text-text-darkSecondary">
+                {stat.name}
+              </dt>
             </div>
           ))}
         </dl>

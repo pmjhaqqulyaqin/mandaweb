@@ -1,42 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Calendar, User, ArrowRight, Search as SearchIcon, ChevronRight, Newspaper } from 'lucide-react';
+import { PageHero, EditorialEmptyState } from '@/ui';
 import { useNews } from '../hooks/api/useNews';
+import { resolveAssetUrl } from '../lib/api';
 import { FooterWithSettings } from '../components/FooterWithSettings';
 import { HeaderWithSettings } from '../components/HeaderWithSettings';
 import { SEO } from '../components/SEO';
-import { Calendar, User, ArrowRight, Search as SearchIcon, ChevronRight } from 'lucide-react';
-
-const useInView = () => {
-  const [isInView, setIsInView] = useState(false);
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-
-  const ref = useCallback((node: HTMLDivElement | null) => {
-    setEl(node);
-  }, []);
-
-  useEffect(() => {
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight && rect.bottom > 0) {
-      setIsInView(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.01, rootMargin: '100px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el]);
-
-  return { ref, isInView };
-};
 
 const formatDate = (dateStr: string) => {
   try {
@@ -61,36 +31,40 @@ const getImageUrl = (html: string) => {
   return imgMatch ? imgMatch[1] : null;
 };
 
-const getAvatarUrl = (name: string) => {
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'Admin')}&background=0D8ABC&color=fff`;
-};
-
 type Category = 'Academic' | 'Event' | 'Alert' | 'General';
 
-const CATEGORY_MAP: Record<Category, { label: string; color: string; badgeBg: string }> = {
-  Academic: { label: 'Akademik', color: 'from-blue-600 to-indigo-600', badgeBg: 'bg-blue-500' },
-  Event: { label: 'Kegiatan', color: 'from-emerald-500 to-teal-500', badgeBg: 'bg-emerald-500' },
-  Alert: { label: 'Pengumuman', color: 'from-amber-500 to-orange-500', badgeBg: 'bg-amber-500' },
-  General: { label: 'Umum', color: 'from-violet-500 to-purple-500', badgeBg: 'bg-violet-500' },
+const CATEGORY_MAP: Record<Category, { label: string; pillClass: string }> = {
+  Academic: { label: 'Akademik', pillClass: 'bg-[#145C3B] text-white' },
+  Event: { label: 'Kegiatan', pillClass: 'bg-[#26764F] text-white' },
+  Alert: { label: 'Pengumuman', pillClass: 'bg-amber-600 text-white' },
+  General: { label: 'Umum', pillClass: 'bg-[#26352D] text-white' },
+};
+
+const getInitials = (name?: string) => {
+  const trimmed = (name || 'Admin MAN 2').trim();
+  const parts = trimmed.split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return trimmed.slice(0, 2).toUpperCase();
+};
+
+const getArticleImageUrl = (article: any) => {
+  const raw = article?.imageUrl || getImageUrl(article?.content || '');
+  return raw ? resolveAssetUrl(raw) : '';
 };
 
 const FilterButton = ({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) => (
   <button
+    type="button"
     onClick={onClick}
-    className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-300 flex-shrink-0 ${
+    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
       active
-        ? 'bg-[#1e293b] text-white shadow-md'
-        : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+        ? 'bg-primary text-white shadow-sm'
+        : 'bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-text-secondary dark:text-text-darkSecondary hover:bg-[#E8F1EA] hover:text-primary'
     }`}
   >
     {label}
   </button>
 );
-
-const getArticleImageUrl = (article: any) => {
-  if (article?.imageUrl) return article.imageUrl;
-  return getImageUrl(article?.content || '');
-};
 
 const FeaturedCard = ({ article, isLarge = false }: { article: any; isLarge?: boolean }) => {
   const imgUrl = getArticleImageUrl(article);
@@ -100,65 +74,61 @@ const FeaturedCard = ({ article, isLarge = false }: { article: any; isLarge?: bo
   return (
     <Link
       to={`/news/${article.id}`}
-      className={`relative group overflow-hidden rounded-[24px] lg:rounded-[32px] ${
-        isLarge ? 'h-[300px] sm:h-[400px] lg:h-full lg:min-h-[480px]' : 'h-[200px] lg:h-[230px]'
-      } flex flex-col justify-end p-6 md:p-8 hover:shadow-2xl transition-all duration-500 block`}
+      className={`relative group overflow-hidden rounded-2xl sm:rounded-3xl border border-border-light/30 bg-[#0E442B] ${
+        isLarge ? 'min-h-[320px] sm:min-h-[390px] lg:h-full lg:min-h-[450px]' : 'min-h-[210px] lg:h-[215px]'
+      } flex flex-col justify-end p-5 sm:p-7 hover:shadow-xl transition-all duration-300`}
     >
-      <div className="absolute inset-0 bg-gray-200">
+      <div className="absolute inset-0">
         {imgUrl ? (
           <img
             src={imgUrl}
             alt={article.title}
-            className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.fallbackApplied) {
+                img.dataset.fallbackApplied = '1';
+                img.src = '/hero-building.webp';
+              }
+            }}
+            className="w-full h-full object-cover object-[50%_20%] transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className={`w-full h-full bg-gradient-to-br ${catMode.color} opacity-80`} />
+          <div className="w-full h-full bg-gradient-to-br from-[#0E442B] via-[#145C3B] to-[#26764F]" />
         )}
       </div>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0f172a]/95 via-[#0f172a]/40 to-transparent pointer-events-none group-hover:from-[#0f172a] transition-all duration-500" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#072013]/95 via-[#072013]/55 to-transparent pointer-events-none" />
 
-      <div
-        className="absolute inset-0 opacity-0 group-hover:opacity-30 transition-opacity duration-500 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(105deg, transparent 40%, rgba(255,255,255,1) 45%, rgba(255,255,255,1) 50%, rgba(255,255,255,1) 55%, transparent 60%)',
-          backgroundSize: '200% 100%',
-          animation: 'shimmerSweep 1.5s ease-in-out infinite',
-        }}
-      />
-
-      <div className="relative z-10 translate-y-2 group-hover:translate-y-0 transition-transform duration-500 ease-out">
+      <div className="relative z-10">
         <span
-          className={`${catMode.badgeBg} text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider mb-4 inline-block shadow-sm`}
+          className={`${catMode.pillClass} text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-3 inline-block shadow-sm`}
         >
           {catMode.label}
         </span>
+
         <h2
           className={`${
-            isLarge ? 'text-2xl sm:text-3xl lg:text-[40px]' : 'text-xl lg:text-2xl'
-          } font-black text-white leading-tight tracking-tight mb-3 group-hover:text-blue-100 transition-colors line-clamp-3 ${
-            isLarge ? 'drop-shadow-lg' : 'drop-shadow-md'
-          }`}
+            isLarge ? 'text-xl sm:text-2xl lg:text-3xl' : 'text-lg lg:text-xl'
+          } font-heading font-extrabold text-white leading-snug tracking-tight mb-2 group-hover:text-[#A7F3D0] transition-colors line-clamp-3`}
         >
           {article.title}
         </h2>
 
-        {isLarge && (
-          <p className="text-gray-300 text-sm sm:text-base line-clamp-2 md:line-clamp-3 mb-6 pr-4 font-medium opacity-90 group-hover:opacity-100 transition-opacity">
-            {plainText.substring(0, 250)}...
+        {isLarge && plainText && (
+          <p className="text-[#E8F1EA]/90 text-xs sm:text-sm line-clamp-2 mb-4 max-w-xl leading-relaxed">
+            {plainText.substring(0, 220)}
+            {plainText.length > 220 ? '…' : ''}
           </p>
         )}
 
-        <div className="flex items-center gap-3 sm:gap-4 text-[11px] sm:text-xs md:text-sm text-gray-300 font-bold tracking-wide">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#D5E6DA] font-medium">
           <div className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            {formatDate(article.publishDate)}
+            <Calendar className="w-3.5 h-3.5 text-[#A7F3D0]" aria-hidden="true" />
+            <span>{formatDate(article.publishDate)}</span>
           </div>
-          <span className="text-orange-400 font-black text-lg sm:text-xl leading-none">•</span>
           <div className="flex items-center gap-1.5">
-            <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            {article.author || 'Admin'}
+            <User className="w-3.5 h-3.5 text-[#A7F3D0]" aria-hidden="true" />
+            <span>{article.author || 'Tim Humas'}</span>
           </div>
         </div>
       </div>
@@ -166,129 +136,77 @@ const FeaturedCard = ({ article, isLarge = false }: { article: any; isLarge?: bo
   );
 };
 
-const NewsCard = ({ article, index, isVisible }: { article: any; index: number; isVisible: boolean }) => {
-  const cardRef = useRef<HTMLAnchorElement>(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [isHovered, setIsHovered] = useState(false);
-
+const NewsCard = ({ article }: { article: any }) => {
   const imgUrl = getArticleImageUrl(article);
   const plainText = stripHtml(article.content);
   const catMode = CATEGORY_MAP[article.category as Category] || CATEGORY_MAP.General;
-
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const x = ((e.clientY - centerY) / (rect.height / 2)) * -6;
-    const y = ((e.clientX - centerX) / (rect.width / 2)) * 6;
-    setTilt({ x, y });
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    setTilt({ x: 0, y: 0 });
-    setIsHovered(false);
-  }, []);
+  const authorName = article.author || 'Tim Humas';
 
   return (
     <Link
       to={`/news/${article.id}`}
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={handleMouseLeave}
-      className="group relative cursor-pointer block h-full"
-      style={{
-        perspective: '1000px',
-        opacity: isVisible ? 1 : 0,
-        transform: isVisible ? 'translateY(0)' : 'translateY(40px)',
-        transition: `opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 5) * 0.1}s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 5) * 0.1}s`,
-      }}
+      className="group bg-white dark:bg-background-dark-elevated rounded-2xl border border-border-light dark:border-border-dark overflow-hidden h-full flex flex-col shadow-sm hover:shadow-lg hover:-translate-y-0.5 hover:border-primary/35 transition-all duration-300"
     >
-      <div
-        className="relative bg-white rounded-[24px] border border-gray-100 overflow-hidden h-full flex flex-col transition-shadow duration-500"
-        style={{
-          transform: isHovered ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(1.02)` : 'rotateX(0) rotateY(0) scale(1)',
-          transition: 'transform 0.3s ease-out, box-shadow 0.4s ease',
-          boxShadow: isHovered
-            ? '0 25px 50px -12px rgba(0,0,0,0.15), 0 0 30px -5px rgba(59,130,246,0.1)'
-            : '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03)',
-          transformStyle: 'preserve-3d',
-        }}
-      >
-        <div
-          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20"
-          style={{
-            background:
-              'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.4) 45%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0.4) 55%, transparent 60%)',
-            backgroundSize: '200% 100%',
-            animation: isHovered ? 'shimmerSweep 1.5s ease-in-out' : 'none',
-          }}
-        />
+      <div className="relative w-full aspect-[16/10] overflow-hidden bg-[#E8F1EA] dark:bg-background-dark-surface shrink-0">
+        {imgUrl ? (
+          <img
+            src={imgUrl}
+            alt={article.title}
+            loading="lazy"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.fallbackApplied) {
+                img.dataset.fallbackApplied = '1';
+                img.src = '/hero-building.webp';
+              }
+            }}
+            className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <img
+            src="/hero-building.webp"
+            alt={article.title}
+            loading="lazy"
+            className="w-full h-full object-cover opacity-80"
+          />
+        )}
 
-        <div
-          className="absolute inset-0 rounded-[24px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20"
-          style={{
-            background: `linear-gradient(135deg, ${catMode.badgeBg.replace('bg-', '')}, transparent)`,
-            mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-            maskComposite: 'xor',
-            WebkitMaskComposite: 'xor',
-            padding: '2px',
-          }}
-        />
+        <div className="absolute top-3 left-3 z-10">
+          <span
+            className={`${catMode.pillClass} text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm`}
+          >
+            {catMode.label}
+          </span>
+        </div>
+      </div>
 
-        <div className="relative w-full aspect-[4/3] sm:aspect-video md:aspect-[4/3] overflow-hidden bg-gray-100 shrink-0">
-          {imgUrl ? (
-            <img
-              src={imgUrl}
-              alt={article.title}
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.dataset.fallbackApplied) {
-                  img.dataset.fallbackApplied = '1';
-                  img.src = '/hero-building.webp';
-                }
-              }}
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-            />
-          ) : (
-            <div className={`w-full h-full bg-gradient-to-br ${catMode.color} opacity-20`} />
-          )}
+      <div className="p-5 flex-1 flex flex-col">
+        <h3 className="text-base sm:text-lg font-heading font-bold text-text-primary dark:text-text-darkPrimary leading-snug mb-2.5 group-hover:text-primary dark:group-hover:text-[#6EE7B7] transition-colors line-clamp-2">
+          {article.title}
+        </h3>
 
-          <div className="absolute top-4 left-4 z-10 translate-y-1 group-hover:translate-y-0 transition-transform duration-300">
-            <span
-              className={`${catMode.badgeBg} text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider shadow-md`}
-            >
-              {catMode.label}
+        <p className="text-xs sm:text-sm text-text-secondary dark:text-text-darkSecondary line-clamp-3 mb-5 flex-1 leading-relaxed">
+          {plainText
+            ? `${plainText.substring(0, 150)}${plainText.length > 150 ? '…' : ''}`
+            : 'Baca liputan lengkap dan informasi resmi dari MAN 2 Lombok Timur.'}
+        </p>
+
+        <div className="flex items-center justify-between pt-4 mt-auto border-t border-border-light dark:border-border-dark gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-full bg-[#E8F1EA] dark:bg-[#145C3B]/40 text-[#145C3B] dark:text-[#A7F3D0] flex items-center justify-center text-[11px] font-bold shrink-0">
+              {getInitials(authorName)}
+            </div>
+            <span className="text-xs font-semibold text-text-primary dark:text-text-darkPrimary truncate">
+              {authorName}
             </span>
           </div>
-        </div>
 
-        <div className="p-6 md:p-7 flex-1 flex flex-col bg-white">
-          <h3 className="text-lg md:text-xl font-black text-gray-900 leading-tight mb-3 group-hover:text-blue-600 transition-colors line-clamp-2">
-            {article.title}
-          </h3>
-
-          <p className="text-sm text-gray-600 line-clamp-3 md:line-clamp-4 mb-6 flex-1 opacity-90 group-hover:opacity-100 transition-opacity">
-            {plainText.substring(0, 150)}...
-          </p>
-
-          <div className="flex items-center justify-between pt-4 mt-auto border-t border-gray-100 group-hover:border-blue-50 transition-colors">
-            <div className="flex items-center gap-2.5">
-              <img
-                src={getAvatarUrl(article.author)}
-                alt={article.author || 'Admin'}
-                className="w-8 h-8 rounded-full shadow-sm bg-gray-50"
-              />
-              <span className="text-xs font-bold text-gray-800">{article.author || 'Admin'}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold text-gray-400 group-hover:text-gray-500 transition-colors tracking-wide">
-                {formatDate(article.publishDate)}
-              </span>
-              <div className="w-8 h-8 rounded-full bg-gray-50 group-hover:bg-blue-50 flex items-center justify-center transition-colors">
-                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
-              </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-medium text-text-secondary dark:text-text-darkSecondary">
+              {formatDate(article.publishDate)}
+            </span>
+            <div className="w-7 h-7 rounded-full bg-[#F6F7F2] dark:bg-background-dark group-hover:bg-primary group-hover:text-white flex items-center justify-center text-text-secondary transition-colors">
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -298,7 +216,7 @@ const NewsCard = ({ article, index, isVisible }: { article: any; index: number; 
 };
 
 export const NewsPage = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('kategori') || 'Semua';
   const initialSearch = searchParams.get('q') || searchParams.get('search') || '';
   const isArchiveMode = searchParams.get('arsip') === 'true';
@@ -322,9 +240,6 @@ export const NewsPage = () => {
   const { queryAll } = useNews();
   const allNews: any[] = queryAll.data || [];
 
-  const pageHeaderSection = useInView();
-  const gridSection = useInView();
-
   const publishedNews = allNews.filter((news: any) => news.status === 'Published');
   const filteredByCategory =
     activeCategory === 'Semua'
@@ -332,200 +247,162 @@ export const NewsPage = () => {
       : publishedNews.filter((news: any) => CATEGORY_MAP[news?.category as Category]?.label === activeCategory);
 
   const displayNews = filteredByCategory.filter((news: any) => {
-    const titleMatch = news?.title ? String(news.title).toLowerCase().includes(searchQuery.toLowerCase()) : false;
-    const contentMatch = news?.content
-      ? stripHtml(news.content).toLowerCase().includes(searchQuery.toLowerCase())
-      : false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const titleMatch = news?.title ? String(news.title).toLowerCase().includes(q) : false;
+    const contentMatch = news?.content ? stripHtml(news.content).toLowerCase().includes(q) : false;
     return titleMatch || contentMatch;
   });
 
-  const isDefaultView = activeCategory === 'Semua' && searchQuery === '';
+  const isDefaultView = activeCategory === 'Semua' && searchQuery.trim() === '' && !isArchiveMode;
   const featuredNews = isDefaultView ? displayNews.slice(0, 3) : [];
   const gridNews = isDefaultView ? displayNews.slice(3) : displayNews;
 
-  if (queryAll.isLoading) {
-    return (
-      <div className="flex flex-col min-h-screen bg-[#F8FBFF]">
-        <SEO title="Berita & Pengumuman" />
-        <HeaderWithSettings />
-        <div className="pt-24 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex-1 animate-pulse mb-20">
-          <div className="h-10 w-48 bg-gray-200 rounded-lg mb-8" />
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            <div className="lg:col-span-2 h-[400px] bg-gray-200 rounded-[32px]" />
-            <div className="flex flex-col gap-6">
-              <div className="h-[188px] bg-gray-200 rounded-[24px]" />
-              <div className="h-[188px] bg-gray-200 rounded-[24px]" />
-            </div>
-          </div>
-        </div>
-        <FooterWithSettings />
-      </div>
-    );
-  }
+  const handleCategoryChange = useCallback(
+    (category: string) => {
+      setActiveCategory(category);
+      setVisibleCount(9);
+      const next = new URLSearchParams(searchParams);
+      if (category === 'Semua') next.delete('kategori');
+      else next.set('kategori', category);
+      next.delete('arsip');
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FBFF]">
-      <SEO title="Berita & Pengumuman" description="Berita terkini, informasi prestasi, pengumuman, dan kegiatan MAN 2 Lombok Timur." />
+    <div className="flex flex-col min-h-screen bg-[#F6F7F2] dark:bg-background-dark">
+      <SEO
+        title="Berita & Pengumuman"
+        description="Berita terkini, informasi prestasi, pengumuman, dan kegiatan MAN 2 Lombok Timur."
+      />
       <HeaderWithSettings />
 
-      <main className="flex-1 pt-6 pb-20">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8">
-          <div ref={pageHeaderSection.ref} className="mb-10">
-            {featuredNews.length > 0 && (
-              <div
-                className="grid grid-cols-1 lg:grid-cols-3 gap-5 md:gap-6"
-                style={{
-                  opacity: pageHeaderSection.isInView ? 1 : 0,
-                  transform: pageHeaderSection.isInView ? 'translateY(0)' : 'translateY(30px)',
-                  transition: 'opacity 0.8s ease 0.2s, transform 0.8s ease 0.2s',
-                }}
-              >
-                <div className="lg:col-span-2">
-                  <FeaturedCard article={featuredNews[0]} isLarge={true} />
-                </div>
-                <div className="flex flex-col gap-5 md:gap-6">
-                  {featuredNews[1] && <FeaturedCard article={featuredNews[1]} />}
-                  {featuredNews[2] && <FeaturedCard article={featuredNews[2]} />}
+      <main className="flex-1 pb-16 sm:pb-20">
+        <PageHero
+          eyebrow="Publikasi Resmi"
+          title={isArchiveMode ? 'Arsip Berita Madrasah' : 'Berita & Pengumuman'}
+          subtitle="Liputan kegiatan pembelajaran, pengumuman akademik, agenda kesiswaan, serta rekam jejak prestasi warga MAN 2 Lombok Timur."
+          icon={<Newspaper className="w-3.5 h-3.5" />}
+          breadcrumbs={[{ label: isArchiveMode ? 'Arsip Berita' : 'Berita & Pengumuman' }]}
+        />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+          {queryAll.isLoading ? (
+            <div className="space-y-8 animate-pulse">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 h-[380px] bg-white border border-border-light rounded-3xl" />
+                <div className="flex flex-col gap-5">
+                  <div className="h-[180px] bg-white border border-border-light rounded-3xl" />
+                  <div className="h-[180px] bg-white border border-border-light rounded-3xl" />
                 </div>
               </div>
-            )}
-          </div>
-
-          <div
-            className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10"
-            style={{
-              opacity: pageHeaderSection.isInView ? 1 : 0,
-              transform: pageHeaderSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-              transition: 'opacity 0.6s ease 0.3s, transform 0.6s ease 0.3s',
-            }}
-          >
-            <div className="flex items-center gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 scrollbar-hide">
-              <FilterButton
-                label="Semua"
-                active={activeCategory === 'Semua'}
-                onClick={() => {
-                  setActiveCategory('Semua');
-                  setVisibleCount(9);
-                }}
-              />
-              <FilterButton
-                label="Akademik"
-                active={activeCategory === 'Akademik'}
-                onClick={() => {
-                  setActiveCategory('Akademik');
-                  setVisibleCount(9);
-                }}
-              />
-              <FilterButton
-                label="Kegiatan"
-                active={activeCategory === 'Kegiatan'}
-                onClick={() => {
-                  setActiveCategory('Kegiatan');
-                  setVisibleCount(9);
-                }}
-              />
-              <FilterButton
-                label="Pengumuman"
-                active={activeCategory === 'Pengumuman'}
-                onClick={() => {
-                  setActiveCategory('Pengumuman');
-                  setVisibleCount(9);
-                }}
-              />
-              <FilterButton
-                label="Umum"
-                active={activeCategory === 'Umum'}
-                onClick={() => {
-                  setActiveCategory('Umum');
-                  setVisibleCount(9);
-                }}
-              />
             </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 shrink-0">
-              <div className="relative flex-1 sm:w-64">
-                <SearchIcon className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Cari berita..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-11 pr-4 py-2.5 rounded-full border border-gray-200 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full bg-white shadow-sm transition-shadow hover:shadow-md"
-                />
-              </div>
-              <Link
-                to="/news?arsip=true"
-                className="text-sm font-bold text-gray-600 hover:text-blue-600 flex items-center justify-end gap-1.5 transition-colors whitespace-nowrap group"
-              >
-                Arsip Berita <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-          </div>
-
-          <div ref={gridSection.ref}>
-            {gridNews.length === 0 && featuredNews.length === 0 ? (
-              <div className="text-center py-24 bg-white rounded-[32px] border border-dashed border-gray-200 shadow-sm">
-                <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <SearchIcon className="w-10 h-10 text-gray-300" />
-                </div>
-                <h3 className="text-2xl font-black text-gray-800">Tidak ada berita ditemukan</h3>
-                <p className="text-gray-500 mt-3 font-medium">Coba sesuaikan kata kunci pencarian atau ganti kategori.</p>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-                  {gridNews.slice(0, visibleCount - featuredNews.length).map((article: any, idx: number) => (
-                    <NewsCard key={article.id} article={article} index={idx} isVisible={gridSection.isInView} />
+          ) : (
+            <>
+              {/* Filter Bar & Search */}
+              <div className="rounded-2xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark p-4 sm:p-5 shadow-sm mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
+                  {(['Semua', 'Akademik', 'Kegiatan', 'Pengumuman', 'Umum'] as const).map((cat) => (
+                    <FilterButton
+                      key={cat}
+                      label={cat}
+                      active={activeCategory === cat}
+                      onClick={() => handleCategoryChange(cat)}
+                    />
                   ))}
                 </div>
 
-                {visibleCount < displayNews.length && (
-                  <div className="mt-16 sm:mt-20 flex justify-center pb-8">
-                    <button
-                      onClick={() => setVisibleCount((prev) => prev + 9)}
-                      className="group flex items-center justify-center gap-2 bg-[#eef5fd] text-blue-600 hover:bg-blue-600 hover:text-white px-8 md:px-10 py-3.5 md:py-4 rounded-full font-bold text-sm md:text-base transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-blue-500/30 active:scale-95"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="group-hover:rotate-180 transition-transform duration-700"
-                      >
-                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7" />
-                        <path d="M12 19V3" />
-                        <path d="m5 10 7 7 7-7" />
-                      </svg>
-                      Muat Lebih Banyak
-                    </button>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+                  <div className="relative flex-1 sm:w-64">
+                    <SearchIcon
+                      className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      placeholder="Cari judul atau isi berita..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Cari berita"
+                      className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-border-light dark:border-border-dark text-sm font-medium text-text-primary dark:text-text-darkPrimary bg-[#F6F7F2] dark:bg-background-dark focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    />
                   </div>
-                )}
-              </>
-            )}
-          </div>
+                  <Link
+                    to="/news?arsip=true"
+                    className="inline-flex items-center justify-center sm:justify-start gap-1 text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:underline whitespace-nowrap px-2 py-1"
+                  >
+                    <span>Arsip Lengkap</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Featured Editorial Trio */}
+              {featuredNews.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 md:gap-6 mb-9">
+                  <div className="lg:col-span-2">
+                    <FeaturedCard article={featuredNews[0]} isLarge={true} />
+                  </div>
+                  <div className="flex flex-col gap-5">
+                    {featuredNews[1] && <FeaturedCard article={featuredNews[1]} />}
+                    {featuredNews[2] && <FeaturedCard article={featuredNews[2]} />}
+                  </div>
+                </div>
+              )}
+
+              {/* Grid Listing or Empty State */}
+              {gridNews.length === 0 && featuredNews.length === 0 ? (
+                <EditorialEmptyState
+                  title="Berita Tidak Ditemukan"
+                  description="Belum ada artikel yang cocok dengan kata kunci atau kategori yang dipilih."
+                  icon={<SearchIcon className="w-6 h-6" />}
+                  action={
+                    (activeCategory !== 'Semua' || searchQuery) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          handleCategoryChange('Semua');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-primary text-white text-xs sm:text-sm font-bold hover:bg-primary-hover transition-colors"
+                      >
+                        Reset Filter
+                      </button>
+                    )
+                  }
+                />
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {gridNews
+                      .slice(0, Math.max(visibleCount - featuredNews.length, isDefaultView ? 6 : visibleCount))
+                      .map((article: any) => (
+                        <NewsCard key={article.id} article={article} />
+                      ))}
+                  </div>
+
+                  {visibleCount < displayNews.length && (
+                    <div className="mt-12 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((prev) => prev + 9)}
+                        className="inline-flex items-center justify-center gap-2 bg-white dark:bg-background-dark-elevated border border-primary/30 text-[#145C3B] dark:text-[#6EE7B7] hover:bg-primary hover:text-white px-7 py-3 rounded-xl font-heading font-bold text-sm transition-colors shadow-sm"
+                      >
+                        <span>Muat Berita Lebih Banyak</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
         </div>
       </main>
 
       <FooterWithSettings />
-
-      <style>{`
-        @keyframes shimmerSweep {
-          0% { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
-        }
-        .scrollbar-hide {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
     </div>
   );
 };

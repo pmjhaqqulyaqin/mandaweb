@@ -28,10 +28,10 @@ const calculateTimeLeft = (target: Date): TimeLeft => {
 };
 
 /** Single countdown digit box */
-const CountdownBox: React.FC<{ value: number; label: string; color: 'blue' | 'emerald' }> = ({ value, label, color }) => {
+const CountdownBox: React.FC<{ value: number; label: string; color: 'forest' | 'emerald' }> = ({ value, label, color }) => {
   const gradients = {
-    blue: 'from-blue-600 to-indigo-700',
-    emerald: 'from-emerald-600 to-teal-700',
+    forest: 'from-[#0E442B] to-[#145C3B]',
+    emerald: 'from-[#145C3B] to-[#26764F]',
   };
   return (
     <div className="flex flex-col items-center">
@@ -65,6 +65,7 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
   const [countdownLabel, setCountdownLabel] = useState('');
   const [ctaDisabled, setCtaDisabled] = useState(false);
   const [activeJalurList, setActiveJalurList] = useState<any[]>([]);
+  const [systemTitle, setSystemTitle] = useState<string>('SIMPMB');
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const navigate = useNavigate();
 
@@ -86,6 +87,12 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
         const config = await fetchPublicHybrid<any>('/ppdb', '/ppdb/config');
         if (config && config.isActive && config.jalur && config.jalur.length > 0) {
           const now = new Date();
+          const activeJalurPool = config.jalur.filter((j: any) => j.isActive !== false);
+          if (config.namaSistem) {
+            setSystemTitle(String(config.namaSistem));
+          } else if (config.tahunAjaran) {
+            setSystemTitle(`SIMPMB ${String(config.tahunAjaran).split('/')[0]}`);
+          }
           let shouldShow = false;
           let viewMode = 'pendaftaran'; // 'pendaftaran' or 'pengumuman'
           let cdTarget: Date | null = null;
@@ -117,8 +124,8 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
           }
 
           if (!shouldShow) {
-            // Fase Pendaftaran — cek apakah ada jalur yang masih buka
-            const openJalur = config.jalur.filter((j: any) => {
+            // Fase Pendaftaran — cek apakah ada jalur aktif yang masih buka
+            const openJalur = activeJalurPool.filter((j: any) => {
               const isBuka = j.jadwalBuka ? new Date(j.jadwalBuka) <= now : true;
               const isTutup = j.jadwalTutup ? new Date(j.jadwalTutup) >= now : true;
               return isBuka && isTutup;
@@ -249,7 +256,7 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
 
   const isPengumuman = popupMode === 'pengumuman';
   const showCountdown = timeLeft !== null && timeLeft.total > 0;
-  const countdownColor = isPengumuman ? 'blue' : 'emerald';
+  const countdownColor = isPengumuman ? 'forest' : 'emerald';
 
   return (
     <div
@@ -272,7 +279,7 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top gradient bar */}
-        <div className="h-2 bg-gradient-to-r from-emerald-500 via-blue-500 to-indigo-600" />
+        <div className="h-2 bg-gradient-to-r from-[#0E442B] via-[#145C3B] to-[#26764F]" />
 
         {/* Close button */}
         <button
@@ -286,23 +293,20 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
         {/* Content (Scrollable if needed) */}
         <div className="px-5 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-4 text-center overflow-y-auto flex-1 custom-scrollbar">
           {/* Icon */}
-          <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-2 sm:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-400 to-blue-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-2 sm:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#145C3B] to-[#26764F] flex items-center justify-center shadow-lg shadow-[#145C3B]/20">
             <GraduationCap className="w-6 h-6 sm:w-8 sm:h-8 text-white" strokeWidth={1.5} />
           </div>
 
           {/* Title */}
-          <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] mb-1 ${isPengumuman ? 'text-blue-600' : 'text-emerald-600'}`}>
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] mb-1 text-[#145C3B]">
             {isPengumuman ? 'Pengumuman Kelulusan' : 'Penerimaan Murid Baru'}
           </p>
-          <h2 id="ppdb-popup-title" className="text-xl sm:text-2xl font-black text-gray-900 leading-tight tracking-tight">
-            {isPengumuman ? 'PMB ' : 'SIMPMB '}
-            <span className={`text-transparent bg-clip-text bg-gradient-to-r ${isPengumuman ? 'from-blue-500 to-indigo-600' : 'from-emerald-500 to-blue-600'}`}>
-              2026
-            </span>
+          <h2 id="ppdb-popup-title" className="text-xl sm:text-2xl font-heading font-extrabold text-[#26352D] leading-tight tracking-tight">
+            {isPengumuman ? `PMB ${systemTitle.replace(/^SIMPMB\s*/i, '')}`.trim() : systemTitle}
           </h2>
 
           {/* Divider */}
-          <div className={`w-10 sm:w-12 h-0.5 mx-auto my-2 rounded-full bg-gradient-to-r ${isPengumuman ? 'from-blue-400 to-indigo-500' : 'from-emerald-400 to-blue-500'}`} />
+          <div className="w-10 sm:w-12 h-0.5 mx-auto my-2 rounded-full bg-gradient-to-r from-[#145C3B] to-[#26764F]" />
 
           {/* Subtitle */}
           <p className="text-[11px] sm:text-sm font-semibold text-gray-700 mb-0.5">
@@ -341,20 +345,20 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
                 );
               } else if (isReguler) {
                 return (
-                  <span key={idx} className={`inline-flex items-center gap-2 bg-blue-50 text-blue-700 font-bold rounded-full border border-blue-200 transition-all ${sizeClasses}`}>
+                  <span key={idx} className={`inline-flex items-center gap-2 bg-[#E8F1EA] text-[#145C3B] font-bold rounded-full border border-[#145C3B]/20 transition-all ${sizeClasses}`}>
                     <span className={iconSize}>📋</span> {displayNama}
                   </span>
                 );
               }
               return (
-                <span key={idx} className={`inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 font-bold rounded-full border border-emerald-200 transition-all ${sizeClasses}`}>
+                <span key={idx} className={`inline-flex items-center gap-2 bg-emerald-50 text-[#26764F] font-bold rounded-full border border-emerald-200 transition-all ${sizeClasses}`}>
                   <span className={iconSize}>✨</span> {displayNama}
                 </span>
               );
             })}
 
             {isPengumuman && (
-              <span className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-50 text-blue-700 text-sm font-bold rounded-full border border-blue-200 shadow-md">
+              <span className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#E8F1EA] text-[#145C3B] text-sm font-bold rounded-full border border-[#145C3B]/25 shadow-md">
                 <span className="text-lg">📢</span> {ctaDisabled ? 'Menunggu Pengumuman' : 'Pengumuman Kelulusan'}
               </span>
             )}
@@ -382,21 +386,19 @@ export const PPDBPopupModal: React.FC<PPDBPopupModalProps> = ({ onClose }) => {
             <button
               onClick={() => handleAction('daftar')}
               disabled={ctaDisabled}
-              className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 sm:px-6 sm:py-2.5 text-white font-bold rounded-xl shadow-lg transition-all duration-300 text-xs bg-gradient-to-r ${
+              className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-2.5 text-white font-bold rounded-xl shadow-md transition-all duration-300 text-xs ${
                 ctaDisabled 
-                  ? 'from-gray-400 to-gray-500 cursor-not-allowed opacity-60 shadow-none' 
-                  : isPengumuman 
-                    ? 'from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 shadow-blue-500/25 hover:-translate-y-0.5' 
-                    : 'from-emerald-500 to-blue-600 hover:from-emerald-600 hover:to-blue-700 shadow-emerald-500/25 hover:-translate-y-0.5'
+                  ? 'bg-gray-400 cursor-not-allowed opacity-60 shadow-none' 
+                  : 'bg-[#145C3B] hover:bg-[#0E442B] shadow-[#145C3B]/25 hover:-translate-y-0.5'
               }`}
             >
-              {isPengumuman ? '🚀 Cek Hasil' : '🚀 Mulai Pendaftaran'}
+              {isPengumuman ? 'Cek Hasil Seleksi' : 'Lihat Informasi & Pendaftaran'}
               <ArrowRight size={14} />
             </button>
             {popupMode === 'pendaftaran' && (
               <button
                 onClick={() => handleAction('info')}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 sm:px-6 sm:py-2.5 bg-white hover:bg-gray-50 text-gray-700 font-bold rounded-xl border border-gray-200 hover:border-blue-300 shadow-sm transition-all duration-300 hover:-translate-y-0.5 text-xs"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-2.5 bg-white hover:bg-[#F6F7F2] text-[#26352D] font-bold rounded-xl border border-border-light hover:border-[#145C3B]/40 shadow-sm transition-all duration-300 text-xs"
               >
                 <Info size={14} />
                 Info Lengkap

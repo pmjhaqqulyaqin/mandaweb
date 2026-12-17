@@ -1,80 +1,50 @@
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Home, SearchX } from 'lucide-react';
+import { HeaderWithSettings } from '../components/HeaderWithSettings';
+import { FooterWithSettings } from '../components/FooterWithSettings';
 
 export const NotFoundPage = () => {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-[#0a0a0a] p-6">
-      <div className="max-w-md w-full text-center">
-        <div className="mx-auto w-20 h-20 rounded-full bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center mb-6">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="36"
-            height="36"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-amber-500"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-        </div>
+    <div className="flex min-h-screen flex-col bg-[#F6F7F2] dark:bg-background-dark">
+      <HeaderWithSettings />
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark p-7 sm:p-10 text-center shadow-sm">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#E8F1EA] dark:bg-[#145C3B]/35 text-[#145C3B] dark:text-[#6EE7B7] flex items-center justify-center mb-5">
+            <SearchX className="w-7 h-7" aria-hidden="true" />
+          </div>
 
-        <h1 className="text-6xl font-bold font-heading text-gray-900 dark:text-white mb-2">404</h1>
-        <h2 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-2">
-          Halaman Tidak Ditemukan
-        </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">
-          Maaf, halaman yang Anda cari tidak ada atau telah dipindahkan.
-        </p>
+          <p className="text-xs font-bold uppercase tracking-widest text-[#26764F] dark:text-[#6EE7B7] mb-1">
+            Kode 404
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-heading font-extrabold text-text-primary dark:text-text-darkPrimary mb-2">
+            Halaman Tidak Ditemukan
+          </h1>
+          <p className="text-sm text-text-secondary dark:text-text-darkSecondary mb-7 leading-relaxed">
+            Maaf, tautan atau halaman yang Anda tuju tidak tersedia atau telah dipindahkan.
+          </p>
 
-        <div className="flex gap-3 justify-center">
-          <button
-            onClick={() => window.history.back()}
-            className="px-5 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors flex items-center gap-2"
-            aria-label="Kembali ke halaman sebelumnya"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              className="min-h-[44px] px-5 py-2.5 bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark text-text-primary dark:text-text-darkPrimary rounded-xl text-sm font-semibold hover:border-primary/40 transition-colors inline-flex items-center justify-center gap-2"
+              aria-label="Kembali ke halaman sebelumnya"
             >
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            Kembali
-          </button>
-          <Link
-            to="/"
-            className="px-5 py-2.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors flex items-center gap-2"
-            aria-label="Kembali ke beranda"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali</span>
+            </button>
+            <Link
+              to="/"
+              className="min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 shadow-sm"
+              aria-label="Kembali ke beranda"
             >
-              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-            Beranda
-          </Link>
+              <Home className="w-4 h-4" />
+              <span>Beranda</span>
+            </Link>
+          </div>
         </div>
-      </div>
+      </main>
+      <FooterWithSettings />
     </div>
   );
 };

@@ -1,206 +1,165 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  GraduationCap, Trophy, ClipboardList, ChevronDown,
-  ArrowRight, Users, Calendar, Target, CheckCircle, Clock, X,
+  GraduationCap,
+  Trophy,
+  ClipboardList,
+  ChevronDown,
+  ArrowRight,
+  Users,
+  Calendar,
+  Target,
+  CheckCircle2,
+  Clock,
+  X,
+  Phone,
+  ZoomIn,
+  HelpCircle,
+  FileImage,
 } from 'lucide-react';
+import { PageHero, EditorialEmptyState } from '@/ui';
 import { HeaderWithSettings } from '../../components/HeaderWithSettings';
 import { FooterWithSettings } from '../../components/FooterWithSettings';
 import { SEO } from '../../components/SEO';
 import { fetchPublicHybrid, resolveAssetUrl } from '../../lib/api';
 
-// ============================================================
-// Intersection Observer Hook
-// ============================================================
-const useInView = (options?: IntersectionObserverInit) => {
-  const [isInView, setIsInView] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight && rect.bottom > 0) {
-      setIsInView(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsInView(true);
-        observer.unobserve(el);
-      }
-    }, { threshold: 0.01, rootMargin: '100px', ...options });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, isInView };
-};
-
-// ============================================================
-// FAQ Data
-// ============================================================
 const FAQ_ITEMS = [
-  { q: 'Kapan pendaftaran dibuka?', a: 'Jadwal pendaftaran disesuaikan oleh panitia PMB. Silakan cek halaman ini secara berkala atau hubungi Tata Usaha MAN 2 Lombok Timur.' },
-  { q: 'Apa perbedaan jalur Prestasi dan Reguler?', a: 'Jalur Prestasi mensyaratkan sertifikat prestasi minimal tingkat kabupaten dan nilai rata-rata ≥ 80. Jalur Reguler mensyaratkan nilai rata-rata ≥ 70 dan berdomisili dalam zonasi sekolah.' },
-  { q: 'Dokumen apa saja yang perlu disiapkan?', a: 'SKL/Ijazah, Kartu Keluarga, Akta Kelahiran, Pas Foto 3x4, dan Sertifikat Prestasi (untuk jalur Prestasi).' },
-  { q: 'Bagaimana cara mengecek status pendaftaran?', a: 'Masukkan NISN dan Nomor Pendaftaran pada bagian "Cek Status" di halaman ini.' },
-  { q: 'Apakah bisa mendaftar lebih dari satu jalur?', a: 'Tidak. Setiap calon siswa hanya bisa mendaftar pada satu jalur pendaftaran.' },
-  { q: 'Bagaimana jika data yang diisi salah?', a: 'Hubungi panitia PMB melalui kontak yang tersedia untuk melakukan koreksi data.' },
+  {
+    q: 'Kapan pendaftaran dibuka?',
+    a: 'Jadwal pendaftaran disesuaikan oleh panitia PMB. Silakan cek halaman ini secara berkala atau hubungi Tata Usaha MAN 2 Lombok Timur.',
+  },
+  {
+    q: 'Apa perbedaan jalur Prestasi dan Reguler?',
+    a: 'Jalur Prestasi mensyaratkan sertifikat prestasi minimal tingkat kabupaten dan nilai rata-rata ≥ 80. Jalur Reguler mensyaratkan nilai rata-rata ≥ 70 dan berdomisili dalam zonasi sekolah.',
+  },
+  {
+    q: 'Dokumen apa saja yang perlu disiapkan?',
+    a: 'SKL/Ijazah, Kartu Keluarga, Akta Kelahiran, Pas Foto 3x4, dan Sertifikat Prestasi (khusus jalur Prestasi).',
+  },
+  {
+    q: 'Bagaimana cara mengecek status pendaftaran?',
+    a: 'Untuk informasi verifikasi berkas atau status pendaftaran, silakan hubungi kontak Panitia PMB yang tercantum atau bagian Tata Usaha madrasah.',
+  },
+  {
+    q: 'Apakah bisa mendaftar lebih dari satu jalur?',
+    a: 'Tidak. Setiap calon murid hanya dapat mendaftar pada satu jalur pendaftaran.',
+  },
+  {
+    q: 'Bagaimana jika data yang diisi salah?',
+    a: 'Hubungi panitia PMB melalui kontak resmi di bawah ini untuk melakukan perbaikan data.',
+  },
 ];
 
-// ============================================================
-// Jalur Card Component with 3D Tilt
-// ============================================================
 const JalurCard = ({
   jalur,
-  index,
-  isVisible,
   onOpenGuide,
 }: {
   jalur: any;
-  index: number;
-  isVisible: boolean;
   onOpenGuide: (jalur: any) => void;
 }) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [isHovered, setIsHovered] = useState(false);
-
-  const isPrestasi = jalur.namaJalur === 'PRESTASI';
+  const isPrestasi = (jalur.namaJalur || '').toUpperCase().includes('PRESTASI');
   const Icon = isPrestasi ? Trophy : ClipboardList;
-  const color = isPrestasi ? {
-    gradient: 'from-amber-500 to-orange-600',
-    bg: 'bg-amber-50',
-    text: 'text-amber-600',
-    shadow: 'rgba(245,158,11,0.3)',
-  } : {
-    gradient: 'from-blue-500 to-indigo-600',
-    bg: 'bg-blue-50',
-    text: 'text-blue-600',
-    shadow: 'rgba(59,130,246,0.3)',
-  };
 
-  // Check if jalur is currently open
   const now = new Date();
-  const isOpen = (!jalur.jadwalBuka || now >= new Date(jalur.jadwalBuka)) &&
-                 (!jalur.jadwalTutup || now <= new Date(jalur.jadwalTutup));
+  const isOpen =
+    (!jalur.jadwalBuka || now >= new Date(jalur.jadwalBuka)) &&
+    (!jalur.jadwalTutup || now <= new Date(jalur.jadwalTutup));
   const isUpcoming = jalur.jadwalBuka && now < new Date(jalur.jadwalBuka);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const x = ((e.clientY - centerY) / (rect.height / 2)) * -8;
-    const y = ((e.clientX - centerX) / (rect.width / 2)) * 8;
-    setTilt({ x, y });
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    setTilt({ x: 0, y: 0 });
-    setIsHovered(false);
-  }, []);
-
-  const persyaratanList = jalur.persyaratan ? jalur.persyaratan.split(';').filter(Boolean) : [];
-
-  // Show registration guide modal on public website
-  const handleDaftar = () => {
-    onOpenGuide(jalur);
-  };
+  const persyaratanList = jalur.persyaratan ? String(jalur.persyaratan).split(';').filter(Boolean) : [];
 
   return (
-    <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={handleMouseLeave}
-      className="group relative"
-      style={{
-        perspective: '800px',
-        opacity: isVisible ? 1 : 0,
-        transform: isVisible ? 'translateY(0)' : 'translateY(40px)',
-        transition: `opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) ${index * 0.15}s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) ${index * 0.15}s`,
-      }}
-    >
-      <div
-        className="relative bg-white rounded-2xl border border-gray-100 p-7 md:p-8 overflow-hidden transition-shadow duration-500"
-        style={{
-          transform: isHovered
-            ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(1.02)`
-            : 'rotateX(0) rotateY(0) scale(1)',
-          transition: 'transform 0.25s ease-out, box-shadow 0.4s ease',
-          boxShadow: isHovered
-            ? `0 25px 60px -12px rgba(0,0,0,0.15), 0 0 40px -8px ${color.shadow}`
-            : '0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06)',
-          transformStyle: 'preserve-3d',
-        }}
-      >
-        {/* Shimmer sweep */}
-        <div
-          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-          style={{
-            background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.5) 45%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.5) 55%, transparent 60%)',
-            backgroundSize: '200% 100%',
-            animation: isHovered ? 'shimmerSweep 1.5s ease-in-out' : 'none',
-          }}
-        />
+    <div className="bg-white dark:bg-background-dark-elevated rounded-3xl border border-border-light dark:border-border-dark shadow-sm hover:shadow-md hover:border-primary/35 transition-all duration-300 overflow-hidden flex flex-col">
+      <div className={`h-2 ${isPrestasi ? 'bg-amber-500' : 'bg-[#145C3B]'}`} />
 
-        {/* Icon */}
-        <div
-          className={`w-16 h-16 rounded-xl ${color.bg} flex items-center justify-center mb-5 transition-all duration-500 group-hover:scale-110 group-hover:-translate-y-1`}
-          style={{
-            boxShadow: isHovered ? `0 8px 25px -5px ${color.shadow}` : 'none',
-            transition: 'box-shadow 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)',
-          }}
-        >
-          <Icon className={`w-8 h-8 ${color.text}`} strokeWidth={1.8} />
-        </div>
+      <div className="p-6 sm:p-7 flex-1 flex flex-col">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                isPrestasi
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : 'bg-[#E8F1EA] text-[#145C3B] border border-[#145C3B]/15'
+              }`}
+            >
+              <Icon className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                Jalur Penerimaan
+              </p>
+              <h3 className="font-heading font-extrabold text-lg sm:text-xl text-text-primary dark:text-text-darkPrimary truncate">
+                {jalur.namaJalur}
+              </h3>
+            </div>
+          </div>
 
-        {/* Status badge */}
-        <div className="flex items-center gap-2 mb-3">
-          <h3 className="font-bold text-gray-800 text-xl">{isPrestasi ? '🏆 Prestasi' : '📋 Reguler'}</h3>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-            isOpen ? 'bg-emerald-100 text-emerald-700' : isUpcoming ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'
-          }`}>
-            {isOpen ? '🟢 Dibuka' : isUpcoming ? '🟡 Segera' : '⏸️ Tutup'}
+          <span
+            className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+              isOpen
+                ? 'bg-[#E8F1EA] text-[#145C3B] border border-[#145C3B]/20'
+                : isUpcoming
+                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            {isOpen ? 'Dibuka' : isUpcoming ? 'Segera' : 'Ditutup'}
           </span>
         </div>
 
-        {/* Description */}
-        <p className="text-sm text-gray-500 leading-relaxed mb-4">{jalur.deskripsi}</p>
+        <p className="text-sm text-text-secondary dark:text-text-darkSecondary leading-relaxed mb-5">
+          {jalur.deskripsi}
+        </p>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="flex items-center gap-2 text-xs text-gray-600">
-            <Users size={14} className={color.text} />
-            <span>Kuota: <strong>{jalur.kuota} Siswa</strong></span>
+        <div className="grid grid-cols-2 gap-3 mb-4 p-3.5 rounded-2xl bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark">
+          <div className="flex items-center gap-2 text-xs text-text-primary dark:text-text-darkPrimary">
+            <Users className="w-4 h-4 text-[#145C3B] shrink-0" aria-hidden="true" />
+            <span>
+              Kuota: <strong>{jalur.kuota} Siswa</strong>
+            </span>
           </div>
-          <div className="flex items-center gap-2 text-xs text-gray-600">
-            <Target size={14} className={color.text} />
-            <span>Min. Nilai: <strong>{jalur.nilaiMinimum}</strong></span>
+          <div className="flex items-center gap-2 text-xs text-text-primary dark:text-text-darkPrimary">
+            <Target className="w-4 h-4 text-[#145C3B] shrink-0" aria-hidden="true" />
+            <span>
+              Min. Nilai: <strong>{jalur.nilaiMinimum}</strong>
+            </span>
           </div>
         </div>
 
-        {/* Jadwal */}
         {(jalur.jadwalBuka || jalur.jadwalTutup) && (
-          <div className="flex items-center gap-2 text-xs text-gray-500 mb-4">
-            <Calendar size={14} className={color.text} />
+          <div className="flex items-center gap-2 text-xs font-medium text-text-secondary dark:text-text-darkSecondary mb-5">
+            <Calendar className="w-4 h-4 text-[#26764F] shrink-0" aria-hidden="true" />
             <span>
-              {jalur.jadwalBuka ? new Date(jalur.jadwalBuka).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '~'}
-              {' — '}
-              {jalur.jadwalTutup ? new Date(jalur.jadwalTutup).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '~'}
+              {jalur.jadwalBuka
+                ? new Date(jalur.jadwalBuka).toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : '—'}
+              {' – '}
+              {jalur.jadwalTutup
+                ? new Date(jalur.jadwalTutup).toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : '—'}
             </span>
           </div>
         )}
 
-        {/* Persyaratan */}
         {persyaratanList.length > 0 && (
-          <div className="mb-5">
-            <p className="text-xs font-semibold text-gray-700 mb-2">Persyaratan:</p>
-            <ul className="space-y-1">
+          <div className="mb-6 flex-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-text-primary dark:text-text-darkPrimary mb-2">
+              Persyaratan Utama
+            </p>
+            <ul className="space-y-1.5">
               {persyaratanList.map((p: string, i: number) => (
-                <li key={i} className="flex items-start gap-2 text-xs text-gray-500">
-                  <CheckCircle size={12} className={`${color.text} mt-0.5 shrink-0`} />
+                <li
+                  key={i}
+                  className="flex items-start gap-2 text-xs text-text-secondary dark:text-text-darkSecondary leading-relaxed"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#145C3B] mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{p.trim()}</span>
                 </li>
               ))}
@@ -208,28 +167,29 @@ const JalurCard = ({
           </div>
         )}
 
-        {/* CTA — opens registration guide modal */}
         <button
-          onClick={handleDaftar}
-          disabled={!isOpen}
-          className={`w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition-all duration-300 active:scale-95 ${
+          type="button"
+          onClick={() => onOpenGuide(jalur)}
+          className={`w-full min-h-[44px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-heading font-bold transition-colors ${
             isOpen
-              ? `bg-gradient-to-r ${color.gradient} text-white shadow-md hover:shadow-lg hover:-translate-y-0.5`
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              ? 'bg-primary hover:bg-primary-hover text-white shadow-sm'
+              : isUpcoming
+              ? 'bg-[#E8F1EA] hover:bg-[#145C3B] hover:text-white text-[#145C3B]'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
           }`}
         >
           {isOpen ? (
             <>
-              Panduan Pendaftaran
-              <ArrowRight size={16} />
+              <span>Lihat Panduan Pendaftaran</span>
+              <ArrowRight className="w-4 h-4" />
             </>
           ) : isUpcoming ? (
             <>
-              <Clock size={16} />
-              Segera Dibuka
+              <Clock className="w-4 h-4" />
+              <span>Lihat Jadwal &amp; Syarat</span>
             </>
           ) : (
-            'Pendaftaran Ditutup'
+            <span>Lihat Detail Jalur</span>
           )}
         </button>
       </div>
@@ -237,42 +197,35 @@ const JalurCard = ({
   );
 };
 
-// ============================================================
-// FAQ Item Component
-// ============================================================
-const FAQItem = ({ item }: { item: typeof FAQ_ITEMS[0] }) => {
+const FAQItem = ({ item }: { item: (typeof FAQ_ITEMS)[0] }) => {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <div className="border-b border-gray-100 last:border-b-0">
+    <div className="border-b border-border-light dark:border-border-dark last:border-b-0">
       <button
+        type="button"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between py-5 px-1 text-left group hover:bg-gray-50/50 transition-colors rounded-lg"
+        className="w-full flex items-center justify-between py-4 sm:py-5 text-left group hover:text-primary transition-colors"
       >
-        <span className="text-sm md:text-base font-medium text-gray-700 group-hover:text-gray-900 transition-colors pr-4">
+        <span className="text-sm sm:text-[15px] font-semibold text-text-primary dark:text-text-darkPrimary group-hover:text-primary pr-4">
           {item.q}
         </span>
         <ChevronDown
-          className={`w-5 h-5 text-gray-400 flex-shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
+          className={`w-5 h-5 text-text-secondary shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-primary' : ''
+          }`}
         />
       </button>
-      <div
-        className="overflow-hidden transition-all duration-400 ease-in-out"
-        style={{ maxHeight: isOpen ? '200px' : '0px', opacity: isOpen ? 1 : 0 }}
-      >
-        <p className="px-1 pb-5 text-sm text-gray-500 leading-relaxed">{item.a}</p>
-      </div>
+      {isOpen && (
+        <p className="pb-4 sm:pb-5 text-xs sm:text-sm text-text-secondary dark:text-text-darkSecondary leading-relaxed">
+          {item.a}
+        </p>
+      )}
     </div>
   );
 };
 
-// ============================================================
-// Main PPDBInfoPage Component (Website version — info only, no form/PDF)
-// ============================================================
 export const PPDBInfoPage = () => {
-  const heroSection = useInView();
-  const jalurSection = useInView();
-  const faqSection = useInView();
-
   const [config, setConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -292,463 +245,387 @@ export const PPDBInfoPage = () => {
     fetchConfig();
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+        setSelectedJalur(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const jalurList = config?.jalur || [];
+  // Respect per-jalur isActive toggle from Admin PPDB
+  const jalurList = (config?.jalur || []).filter((j: any) => j.isActive !== false);
+  const systemName = config?.namaSistem || 'SIMPMB';
+  const tahunAjaran = config?.tahunAjaran || '2026/2027';
 
-  // Determine if we're in the announcement phase
   const now = new Date();
   const tglPengumuman = config?.tanggalPengumuman ? new Date(config.tanggalPengumuman) : null;
   const batasDaftarUlang = config?.batasDaftarUlang ? new Date(config.batasDaftarUlang) : null;
-  const isAnnouncementPhase = tglPengumuman && now >= tglPengumuman && (!batasDaftarUlang || now <= batasDaftarUlang);
+  const isAnnouncementPhase = Boolean(
+    tglPengumuman && now >= tglPengumuman && (!batasDaftarUlang || now <= batasDaftarUlang)
+  );
 
   return (
-    <div className="min-h-screen bg-white">
-      <SEO />
+    <div className="min-h-screen bg-[#F6F7F2] dark:bg-background-dark flex flex-col">
+      <SEO
+        title={`${systemName} (${tahunAjaran})`}
+        description={`Informasi resmi Penerimaan Murid Baru MAN 2 Lombok Timur Tahun Ajaran ${tahunAjaran}.`}
+      />
       <HeaderWithSettings />
 
-      {/* ====== HERO SECTION ====== */}
-      <section
-        ref={heroSection.ref}
-        className="relative overflow-hidden min-h-[55vh] md:min-h-[65vh] flex items-center justify-start"
-      >
-        {/* Gradient Background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#d1fae5] via-[#dbeafe] to-[#e0e7ff]" />
-
-        {/* Geometric pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23059669' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          }}
-        />
-
-        {/* Floating glass shapes */}
-        <div className="absolute top-10 right-10 w-72 h-72 bg-emerald-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '6s' }} />
-        <div className="absolute bottom-10 left-10 w-96 h-96 bg-blue-400/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute top-1/2 right-1/4 w-48 h-48 bg-sky-300/10 rounded-full blur-2xl animate-pulse" style={{ animationDuration: '7s' }} />
-
-        {/* Glass panel decorations */}
-        <div className="absolute top-0 right-0 w-1/2 h-full opacity-20 pointer-events-none hidden lg:block">
-          <div className="absolute top-[10%] right-[5%] w-64 h-80 border border-white/40 rounded-3xl rotate-12 backdrop-blur-sm bg-white/5" />
-          <div className="absolute top-[20%] right-[15%] w-48 h-64 border border-white/30 rounded-2xl -rotate-6 backdrop-blur-sm bg-white/5" />
-          <div className="absolute bottom-[15%] right-[10%] w-40 h-52 border border-white/20 rounded-xl rotate-3 backdrop-blur-sm bg-white/5" />
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 md:px-8 py-16 md:py-24">
-          <div
-            className="max-w-2xl"
-            style={{
-              opacity: heroSection.isInView ? 1 : 0,
-              transform: heroSection.isInView ? 'translateY(0)' : 'translateY(30px)',
-              transition: 'opacity 0.8s ease, transform 0.8s ease',
-            }}
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/60 backdrop-blur-sm rounded-full border border-white/40 mb-4">
-              <GraduationCap size={14} className="text-emerald-600" />
-              <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">SIMPMB 2026</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-gray-900 leading-tight tracking-tight">
-              Penerimaan{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-blue-600">
-                Murid Baru
-              </span>
-            </h1>
-            <p className="mt-3 text-sm sm:text-base md:text-lg text-gray-600 font-medium">
-              Madrasah Aliyah Negeri 2 Lombok Timur — Tahun Ajaran {config?.tahunAjaran || '2026/2027'}
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+      <main className="flex-1">
+        <PageHero
+          eyebrow={`${systemName} · Tahun Ajaran ${tahunAjaran}`}
+          title="Penerimaan Murid Baru"
+          subtitle="Informasi resmi jalur pendaftaran, persyaratan berkas, jadwal penting, serta kontak panitia penerimaan peserta didik baru MAN 2 Lombok Timur."
+          icon={<GraduationCap className="w-3.5 h-3.5" />}
+          breadcrumbs={[{ label: 'Info SIMPMB / PPDB' }]}
+          rightSlot={
+            <div className="flex flex-wrap gap-2.5">
               <button
+                type="button"
                 onClick={() => scrollTo('jalur-section')}
-                className="px-7 py-3 bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-700 hover:to-blue-700 text-white font-bold rounded-lg shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all duration-300 hover:-translate-y-0.5 active:scale-95 text-sm uppercase tracking-wider"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white text-[#145C3B] hover:bg-[#E8F1EA] font-heading font-bold text-xs sm:text-sm shadow-sm transition-colors"
               >
                 Lihat Jalur Pendaftaran
               </button>
               <button
-                onClick={() => scrollTo('tracking-section')}
-                className="px-7 py-3 bg-white/80 backdrop-blur-sm hover:bg-white text-gray-800 font-bold rounded-lg border border-gray-200 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:scale-95 text-sm uppercase tracking-wider"
+                type="button"
+                onClick={() => scrollTo('info-section')}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-heading font-semibold text-xs sm:text-sm transition-colors"
               >
-                Info Status PPDB
+                Kontak Panitia
               </button>
             </div>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Bottom wave separator */}
-        <div className="absolute bottom-0 left-0 right-0">
-          <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full">
-            <path
-              d="M0 32L48 37.3C96 43 192 53 288 53.3C384 53 480 43 576 42.7C672 43 768 53 864 58.7C960 64 1056 64 1152 58.7C1248 53 1344 43 1392 37.3L1440 32V80H1392C1344 80 1248 80 1152 80C1056 80 960 80 864 80C768 80 672 80 576 80C480 80 384 80 288 80C192 80 96 80 48 80H0V32Z"
-              fill="white"
-            />
-          </svg>
-        </div>
-      </section>
-
-      {/* ====== JALUR CARDS SECTION ====== */}
-      <section id="jalur-section" ref={jalurSection.ref} className="py-16 md:py-24 bg-white">
-        <div className="max-w-6xl mx-auto px-4 md:px-8">
-          {/* Section Header */}
-          <div className="text-center mb-12 md:mb-16">
-            <span
-              className="inline-block px-4 py-1.5 bg-emerald-50 text-emerald-600 text-xs font-bold rounded-full uppercase tracking-widest mb-4"
-              style={{
-                opacity: jalurSection.isInView ? 1 : 0,
-                transform: jalurSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'opacity 0.5s ease, transform 0.5s ease',
-              }}
-            >
-              Jalur Pendaftaran
-            </span>
-            <h2
-              className="text-2xl md:text-4xl font-black text-gray-900 tracking-tight"
-              style={{
-                opacity: jalurSection.isInView ? 1 : 0,
-                transform: jalurSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'opacity 0.6s ease 0.1s, transform 0.6s ease 0.1s',
-              }}
-            >
-              Pilih <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-blue-600">Jalur</span> Pendaftaran Anda
-            </h2>
-            <p
-              className="mt-4 text-gray-500 text-sm md:text-base max-w-2xl mx-auto leading-relaxed"
-              style={{
-                opacity: jalurSection.isInView ? 1 : 0,
-                transform: jalurSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s',
-              }}
-            >
-              Silakan pilih jalur yang sesuai dengan prestasi dan kualifikasi Anda
-            </p>
-          </div>
-
-          {/* Jalur Cards */}
-          {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+        {/* Jalur Cards Section */}
+        <section id="jalur-section" className="py-12 sm:py-16 lg:py-20 bg-white dark:bg-background-dark-elevated border-b border-border-light dark:border-border-dark">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-8 sm:mb-10">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#26764F] dark:text-[#6EE7B7]">
+                Jalur Pendaftaran Aktif
+              </p>
+              <h2 className="mt-1.5 text-2xl sm:text-3xl font-heading font-extrabold text-text-primary dark:text-text-darkPrimary">
+                Pilih Jalur Pendaftaran Anda
+              </h2>
+              <p className="mt-2 text-sm text-text-secondary dark:text-text-darkSecondary">
+                Cermati kuota, nilai minimum, tanggal dibuka/ditutup, serta berkas persyaratan pada masing-masing jalur resmi di bawah ini.
+              </p>
             </div>
-          ) : jalurList.length > 0 ? (
-            <div className={`grid gap-6 md:gap-8 ${jalurList.length === 1 ? 'max-w-md mx-auto' : 'grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto'}`}>
-              {jalurList.map((jalur: any, index: number) => (
-                <JalurCard key={jalur.id} jalur={jalur} index={index} isVisible={jalurSection.isInView} onOpenGuide={setSelectedJalur} />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-16">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gray-100 flex items-center justify-center">
-                <GraduationCap size={32} className="text-gray-300" />
+
+            {loading ? (
+              <div className="flex items-center justify-center py-16">
+                <div className="w-9 h-9 border-4 border-primary border-t-transparent rounded-full animate-spin" />
               </div>
-              <p className="text-gray-400 text-sm">Belum ada jalur pendaftaran yang dibuka saat ini.</p>
-              <p className="text-gray-400 text-xs mt-1">Silakan cek kembali nanti atau hubungi panitia PMB.</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ====== INFO & FAQ SECTION (2-column) ====== */}
-      <section id="info-section" ref={faqSection.ref} className="py-16 md:py-24 bg-[#F8FBF8]">
-        <div className="max-w-6xl mx-auto px-4 md:px-8">
-          <div className="text-center mb-10">
-            <span
-              className="inline-block px-4 py-1.5 bg-emerald-50 text-emerald-600 text-xs font-bold rounded-full uppercase tracking-widest mb-4"
-              style={{
-                opacity: faqSection.isInView ? 1 : 0,
-                transform: faqSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'opacity 0.5s ease, transform 0.5s ease',
-              }}
-            >
-              Informasi PMB
-            </span>
-            <h2
-              className="text-2xl md:text-4xl font-black text-gray-900 tracking-tight"
-              style={{
-                opacity: faqSection.isInView ? 1 : 0,
-                transform: faqSection.isInView ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'opacity 0.6s ease 0.1s, transform 0.6s ease 0.1s',
-              }}
-            >
-              FAQ &{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-blue-600">
-                Brosur PMB
-              </span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* LEFT: FAQ Accordion */}
-            <div>
-              <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-4 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs">?</span>
-                Pertanyaan Umum
-              </h3>
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y-0 px-5 md:px-6">
-                {FAQ_ITEMS.map((item, index) => (
-                  <FAQItem key={index} item={item} />
+            ) : jalurList.length > 0 ? (
+              <div
+                className={`grid gap-6 ${
+                  jalurList.length === 1
+                    ? 'max-w-xl grid-cols-1'
+                    : 'grid-cols-1 md:grid-cols-2'
+                }`}
+              >
+                {jalurList.map((jalur: any) => (
+                  <JalurCard key={jalur.id} jalur={jalur} onOpenGuide={setSelectedJalur} />
                 ))}
               </div>
+            ) : (
+              <EditorialEmptyState
+                title="Belum Ada Jalur Pendaftaran Aktif"
+                description="Informasi jadwal dan jalur penerimaan murid baru akan tampil setelah diaktifkan oleh Panitia PMB."
+                icon={<GraduationCap className="w-6 h-6" />}
+              />
+            )}
+          </div>
+        </section>
+
+        {/* Info, FAQ, Brosur, Timeline & Panitia Section */}
+        <section id="info-section" className="py-12 sm:py-16 lg:py-20 bg-[#F6F7F2] dark:bg-background-dark">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-8 sm:mb-10">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#26764F] dark:text-[#6EE7B7]">
+                Pusat Informasi PMB
+              </p>
+              <h2 className="mt-1.5 text-2xl sm:text-3xl font-heading font-extrabold text-text-primary dark:text-text-darkPrimary">
+                Panduan, Timeline &amp; Kontak Panitia
+              </h2>
             </div>
 
-            {/* RIGHT: Brosur & Info */}
-            <div className="space-y-6">
-              {/* Brosur Card */}
-              {config?.brosurUrl && (
-                <div>
-                  <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 text-xs">📌</span>
-                    Brosur PMB
-                  </h3>
-                  <div 
-                    className="relative group cursor-pointer overflow-hidden rounded-2xl shadow-sm border border-gray-100 bg-white"
-                    onClick={() => setLightboxOpen(true)}
-                  >
-                    <img
-                      src={resolveAssetUrl(config.brosurUrl)}
-                      alt="Brosur PMB 2026"
-                      className="w-full h-auto object-contain transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-all duration-300 flex items-center justify-center">
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 px-4 py-2 bg-white/90 backdrop-blur-sm rounded-full text-xs font-bold text-gray-700 shadow-lg">
-                        🔍 Klik untuk memperbesar
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Timeline Penting */}
-              {jalurList.length > 0 && (
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                  <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                    <Calendar size={16} className="text-emerald-600" />
-                    Timeline Penting
-                  </h3>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                    {/* Prestasi */}
-                    {jalurList.find((j: any) => j.namaJalur.toUpperCase() === 'PRESTASI') && (() => {
-                      const j = jalurList.find((j: any) => j.namaJalur.toUpperCase() === 'PRESTASI')!;
-                      return (
-                        <div className="relative border-l-2 border-orange-200 ml-2 space-y-4">
-                          <p className="absolute -top-3 left-3 bg-orange-100 text-orange-600 px-2 py-0.5 rounded text-[10px] font-bold">Jalur PRESTASI</p>
-                          <div className="relative pl-5 pt-4">
-                            <div className="absolute -left-[7px] top-5 w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_0_3px_white]" />
-                            <p className="text-xs font-bold text-gray-700">Dibuka</p>
-                            <p className="text-xs text-gray-500">{j.jadwalBuka ? new Date(j.jadwalBuka).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</p>
-                          </div>
-                          <div className="relative pl-5">
-                            <div className="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_0_3px_white]" />
-                            <p className="text-xs font-bold text-gray-700">Ditutup</p>
-                            <p className="text-xs text-gray-500">{j.jadwalTutup ? new Date(j.jadwalTutup).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</p>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Reguler */}
-                    {jalurList.find((j: any) => j.namaJalur.toUpperCase() === 'REGULER') && (() => {
-                      const j = jalurList.find((j: any) => j.namaJalur.toUpperCase() === 'REGULER')!;
-                      return (
-                        <div className="relative border-l-2 border-blue-200 ml-2 space-y-4">
-                          <p className="absolute -top-3 left-3 bg-blue-100 text-blue-600 px-2 py-0.5 rounded text-[10px] font-bold">Jalur REGULER</p>
-                          <div className="relative pl-5 pt-4">
-                            <div className="absolute -left-[7px] top-5 w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_0_3px_white]" />
-                            <p className="text-xs font-bold text-gray-700">Dibuka</p>
-                            <p className="text-xs text-gray-500">{j.jadwalBuka ? new Date(j.jadwalBuka).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</p>
-                          </div>
-                          <div className="relative pl-5">
-                            <div className="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_0_3px_white]" />
-                            <p className="text-xs font-bold text-gray-700">Ditutup</p>
-                            <p className="text-xs text-gray-500">{j.jadwalTutup ? new Date(j.jadwalTutup).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}</p>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="relative border-l-2 border-gray-200 ml-2 space-y-4 pt-2 border-t border-gray-100/50 mt-2">
-                    {/* Pengumuman */}
-                    {config?.tanggalPengumuman && (
-                      <div className="relative pl-5 mt-2">
-                        <div className="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 shadow-[0_0_0_3px_white]" />
-                        <p className="text-xs font-bold text-gray-700">Pengumuman Kelulusan</p>
-                        <p className="text-xs text-gray-500">{new Date(config.tanggalPengumuman).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                      </div>
-                    )}
-                    {/* Batas Daftar Ulang */}
-                    {config?.batasDaftarUlang && (
-                      <div className="relative pl-5">
-                        <div className="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_0_3px_white]" />
-                        <p className="text-xs font-bold text-gray-700">Batas Daftar Ulang</p>
-                        <p className="text-xs text-gray-500">{new Date(config.batasDaftarUlang).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Kontak Info */}
-              <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl border border-emerald-100/50 p-6">
-                <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                  📞 Kontak Panitia PMB
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* LEFT: FAQ Accordion */}
+              <div className="lg:col-span-6 space-y-4">
+                <h3 className="text-sm font-heading font-bold text-[#145C3B] dark:text-[#6EE7B7] uppercase tracking-wider flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4" />
+                  <span>Pertanyaan Umum (FAQ)</span>
                 </h3>
-                <div className="space-y-3 text-xs text-gray-600">
-                  {config?.kontakPanitia?.length > 0 ? (
-                    config.kontakPanitia.map((k: any, i: number) => (
-                      <div key={i} className="flex items-center justify-between p-2.5 bg-white rounded-xl shadow-sm border border-emerald-100/50 transition-transform hover:scale-[1.02]">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-[14px]">
-                            👤
-                          </div>
-                          <div>
-                            <p className="font-bold text-gray-800">{k.nama}</p>
-                            <p className="text-[10px] text-gray-500 font-mono mt-0.5">{k.noHp}</p>
+                <div className="bg-white dark:bg-background-dark-elevated rounded-2xl shadow-sm border border-border-light dark:border-border-dark px-5 sm:px-6">
+                  {FAQ_ITEMS.map((item, index) => (
+                    <FAQItem key={index} item={item} />
+                  ))}
+                </div>
+              </div>
+
+              {/* RIGHT: Brosur, Timeline & Panitia */}
+              <div className="lg:col-span-6 space-y-6">
+                {config?.brosurUrl && (
+                  <div className="bg-white dark:bg-background-dark-elevated rounded-2xl shadow-sm border border-border-light dark:border-border-dark p-5">
+                    <h3 className="text-sm font-heading font-bold text-[#145C3B] dark:text-[#6EE7B7] uppercase tracking-wider mb-3.5 flex items-center gap-2">
+                      <FileImage className="w-4 h-4" />
+                      <span>Brosur Resmi {systemName}</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxOpen(true)}
+                      className="relative w-full group overflow-hidden rounded-xl border border-border-light bg-[#F6F7F2] block"
+                    >
+                      <img
+                        src={resolveAssetUrl(config.brosurUrl)}
+                        alt={`Brosur ${systemName}`}
+                        className="w-full h-auto max-h-[380px] object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                      <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#145C3B] py-2">
+                        <ZoomIn className="w-4 h-4" />
+                        <span>Klik brosur untuk memperbesar</span>
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {(jalurList.length > 0 || config?.tanggalPengumuman || config?.batasDaftarUlang) && (
+                  <div className="bg-white dark:bg-background-dark-elevated rounded-2xl shadow-sm border border-border-light dark:border-border-dark p-5 sm:p-6">
+                    <h3 className="text-sm font-heading font-bold text-[#145C3B] dark:text-[#6EE7B7] uppercase tracking-wider mb-4 flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      <span>Timeline Kegiatan</span>
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {jalurList.map((j: any) => (
+                        <div
+                          key={j.id}
+                          className="rounded-xl bg-[#F6F7F2] dark:bg-background-dark border border-border-light dark:border-border-dark p-3.5 space-y-2"
+                        >
+                          <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#E8F1EA] text-[#145C3B] text-[11px] font-bold">
+                            Jalur {j.namaJalur}
+                          </span>
+                          <div className="text-xs space-y-1 text-text-secondary dark:text-text-darkSecondary">
+                            <p>
+                              <strong className="text-text-primary dark:text-text-darkPrimary">Dibuka:</strong>{' '}
+                              {j.jadwalBuka
+                                ? new Date(j.jadwalBuka).toLocaleDateString('id-ID', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })
+                                : '—'}
+                            </p>
+                            <p>
+                              <strong className="text-text-primary dark:text-text-darkPrimary">Ditutup:</strong>{' '}
+                              {j.jadwalTutup
+                                ? new Date(j.jadwalTutup).toLocaleDateString('id-ID', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })
+                                : '—'}
+                            </p>
                           </div>
                         </div>
-                        <a 
-                          href={`https://wa.me/${k.noHp.replace(/^0/, '62').replace(/\D/g, '')}`} 
-                          target="_blank" 
-                          rel="noreferrer"
-                          className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-lg transition-colors text-[10px]"
-                        >
-                          Chat WA
-                        </a>
+                      ))}
+                    </div>
+
+                    {(config?.tanggalPengumuman || config?.batasDaftarUlang) && (
+                      <div className="mt-4 pt-4 border-t border-border-light dark:border-border-dark grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {config?.tanggalPengumuman && (
+                          <div className="p-3 rounded-xl bg-[#E8F1EA]/70 border border-[#145C3B]/15">
+                            <p className="font-bold text-[#145C3B]">Pengumuman Kelulusan</p>
+                            <p className="text-text-primary mt-0.5">
+                              {new Date(config.tanggalPengumuman).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                              })}
+                            </p>
+                          </div>
+                        )}
+                        {config?.batasDaftarUlang && (
+                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+                            <p className="font-bold text-amber-800">Batas Daftar Ulang</p>
+                            <p className="text-amber-900 mt-0.5">
+                              {new Date(config.batasDaftarUlang).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                              })}
+                            </p>
+                          </div>
+                        )}
                       </div>
-                    ))
-                  ) : (
-                    <>
-                      <p className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded bg-emerald-100 flex items-center justify-center text-[10px]">📱</span>
-                        <span>Hubungi TU MAN 2 Lombok Timur</span>
+                    )}
+                  </div>
+                )}
+
+                {/* Kontak Panitia */}
+                <div className="bg-white dark:bg-background-dark-elevated rounded-2xl border border-border-light dark:border-border-dark p-5 sm:p-6 shadow-sm">
+                  <h3 className="text-sm font-heading font-bold text-[#145C3B] dark:text-[#6EE7B7] uppercase tracking-wider mb-4 flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    <span>Kontak Resmi Panitia</span>
+                  </h3>
+                  <div className="space-y-2.5 text-xs">
+                    {config?.kontakPanitia?.length > 0 ? (
+                      config.kontakPanitia.map((k: any, i: number) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-3 p-3 bg-[#F6F7F2] dark:bg-background-dark rounded-xl border border-border-light dark:border-border-dark"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-heading font-bold text-text-primary dark:text-text-darkPrimary text-sm truncate">
+                              {k.nama}
+                            </p>
+                            <p className="text-xs text-text-secondary font-medium mt-0.5">{k.noHp}</p>
+                          </div>
+                          <a
+                            href={`https://wa.me/${k.noHp.replace(/^0/, '62').replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="min-h-[36px] px-3.5 py-2 bg-[#145C3B] hover:bg-[#0E442B] text-white font-bold rounded-xl transition-colors text-xs inline-flex items-center shrink-0"
+                          >
+                            Chat WhatsApp
+                          </a>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-text-secondary">
+                        Silakan hubungi sekretariat Tata Usaha MAN 2 Lombok Timur untuk informasi pendaftaran lebih lanjut.
                       </p>
-                      <p className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded bg-blue-100 flex items-center justify-center text-[10px]">🌐</span>
-                        <span>Website: mandualotim.sch.id/ppdb</span>
-                      </p>
-                    </>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* Tracking Notice Section */}
+        <section id="tracking-section" className="py-12 sm:py-16 bg-white dark:bg-background-dark-elevated border-t border-border-light dark:border-border-dark">
+          <div className="max-w-2xl mx-auto px-4 text-center">
+            <div className="bg-[#F6F7F2] dark:bg-background-dark rounded-3xl border border-border-light dark:border-border-dark p-6 sm:p-8 space-y-3">
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold uppercase tracking-wider">
+                Pelacakan Daring Sementara Dinonaktifkan
+              </span>
+              <h2 className="text-xl sm:text-2xl font-heading font-extrabold text-text-primary dark:text-text-darkPrimary">
+                {isAnnouncementPhase ? 'Status Kelulusan PMB' : 'Status Pendaftaran PMB'}
+              </h2>
+              <p className="text-text-secondary dark:text-text-darkSecondary text-xs sm:text-sm leading-relaxed">
+                Untuk informasi konfirmasi berkas, verifikasi pendaftaran, maupun hasil seleksi resmi, silakan hubungi Panitia PMB atau Sekretariat Tata Usaha MAN 2 Lombok Timur.
+              </p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => scrollTo('info-section')}
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors"
+                >
+                  Lihat Kontak Panitia &amp; Jadwal
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
 
       {/* Brosur Lightbox */}
       {lightboxOpen && config?.brosurUrl && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
           onClick={() => setLightboxOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau Brosur PMB"
         >
-          <button 
-            onClick={() => setLightboxOpen(false)} 
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            aria-label="Tutup brosur"
             className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition-colors z-10"
           >
             <X size={20} />
           </button>
           <img
             src={resolveAssetUrl(config.brosurUrl)}
-            alt="Brosur PMB 2026"
-            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            alt={`Brosur ${systemName}`}
+            className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
       )}
 
-      {/* ====== TRACKING / INTEGRATION NOTICE SECTION ====== */}
-      <section id="tracking-section" className="py-16 md:py-20 bg-gradient-to-b from-[#ecfdf5] to-[#F8FBF8]">
-        <div className="max-w-xl mx-auto px-4 text-center">
-          <div className="bg-white rounded-2xl border border-emerald-100 shadow-sm p-6 sm:p-8 space-y-3">
-            <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold uppercase tracking-wider">
-              Pelacakan Dinonaktifkan Sementara
-            </span>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-800">
-              {isAnnouncementPhase ? 'Status Kelulusan PMB' : 'Status Pendaftaran PMB'}
-            </h2>
-            <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
-              Pengecekan status pendaftar daring saat ini sedang diputus sementara selama pemisahan sistem website publik dan persiapan integrasi khusus PPDB. Untuk informasi berkas, jadwal verifikasi, atau hasil seleksi, silakan hubungi Panitia PMB atau Sekretariat Tata Usaha MAN 2 Lombok Timur.
-            </p>
-            <div className="pt-2 flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollTo('info-section')}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
-              >
-                Lihat Kontak Panitia & Jadwal
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <FooterWithSettings />
-
       {/* Modal Panduan Pendaftaran Jalur */}
       {selectedJalur && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
           onClick={() => setSelectedJalur(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-gray-100"
+            aria-labelledby="jalur-guide-title"
+            className="relative w-full max-w-md bg-white dark:bg-background-dark-elevated rounded-3xl shadow-2xl p-6 sm:p-7 border border-border-light dark:border-border-dark"
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               onClick={() => setSelectedJalur(null)}
-              aria-label="Tutup panduan pendaftaran"
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500"
+              aria-label="Tutup panduan"
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F6F7F2] hover:bg-[#E8F1EA] flex items-center justify-center text-text-secondary"
             >
               <X size={16} />
             </button>
-            <h3 className="text-lg font-bold text-gray-900 mb-1">
-              Panduan Pendaftaran — Jalur {selectedJalur.namaJalur}
+            <span className="inline-block px-3 py-1 rounded-full bg-[#E8F1EA] text-[#145C3B] text-xs font-bold mb-2">
+              {systemName}
+            </span>
+            <h3 id="jalur-guide-title" className="text-xl font-heading font-extrabold text-text-primary dark:text-text-darkPrimary mb-2">
+              Panduan Jalur {selectedJalur.namaJalur}
             </h3>
-            <p className="text-xs text-gray-500 mb-4">{selectedJalur.deskripsi}</p>
-            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-xs text-emerald-900 space-y-2 mb-4">
-              <p className="font-semibold">Berkas & Ketentuan Pendaftaran:</p>
-              <p>Siapkan SKL/Ijazah, Kartu Keluarga, Akta Kelahiran, Pas Foto 3x4, dan dokumen pendukung lainnya sesuai persyaratan jalur.</p>
-              <p>Untuk pendaftaran langsung atau konfirmasi berkas, silakan hubungi Panitia PMB melalui kontak WhatsApp di halaman ini atau datang ke Sekretariat PMB MAN 2 Lombok Timur.</p>
+            <p className="text-xs sm:text-sm text-text-secondary mb-4 leading-relaxed">
+              {selectedJalur.deskripsi}
+            </p>
+            <div className="bg-[#E8F1EA]/80 border border-[#145C3B]/15 rounded-2xl p-4 text-xs sm:text-[13px] text-[#145C3B] space-y-2 mb-5">
+              <p className="font-bold">Langkah Pendaftaran:</p>
+              <p>1. Siapkan SKL/Ijazah, Kartu Keluarga, Akta Kelahiran, Pas Foto 3x4, dan dokumen pendukung lainnya.</p>
+              <p>2. Serahkan atau verifikasi berkas pendaftaran melalui Panitia PMB di MAN 2 Lombok Timur sesuai jadwal jalur.</p>
             </div>
-            {config?.kontakPanitia?.length > 0 && (
-              <div className="space-y-2 mb-4">
-                {config.kontakPanitia.map((k: any, idx: number) => (
-                  <a
-                    key={idx}
-                    href={`https://wa.me/${String(k.noHp || '').replace(/^0/, '62').replace(/\D/g, '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-50 hover:bg-emerald-50 border border-gray-200 text-xs"
-                  >
-                    <span className="font-semibold text-gray-800">{k.nama}</span>
-                    <span className="text-emerald-700 font-bold">Chat WhatsApp</span>
-                  </a>
-                ))}
-              </div>
-            )}
-            <div className="flex justify-end">
+            <div className="flex flex-wrap gap-2 justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedJalur(null)}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                className="px-4 py-2.5 rounded-xl border border-border-light text-xs font-bold text-text-primary hover:bg-[#F6F7F2]"
               >
-                Mengerti
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedJalur(null);
+                  scrollTo('info-section');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold"
+              >
+                Hubungi Panitia
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Shimmer animation */}
-      <style>{`
-        @keyframes shimmerSweep {
-          0% { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-      `}</style>
+      <FooterWithSettings />
     </div>
   );
 };

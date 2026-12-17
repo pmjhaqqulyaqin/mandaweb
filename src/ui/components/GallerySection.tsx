@@ -1,53 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Instagram, Facebook, Twitter, MessageCircle, Share2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Instagram, Facebook, MessageCircle, Share2, X, ChevronLeft, ChevronRight, ArrowRight, Images, Copy, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import { resolveAssetUrl } from '@/lib/api';
+import { EditorialEmptyState } from './EditorialEmptyState';
 
 const resolveUrl = (url: string) => resolveAssetUrl(url);
 
-const galleryItems = [
-  {
-    id: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&q=80&w=800',
-    title: 'Science Fair 2025',
-    category: 'Academic',
-    description: 'Students presenting their award-winning robotics project.'
-  },
-  {
-    id: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&q=80&w=800',
-    title: 'Basketball Championship',
-    category: 'Sports',
-    description: 'MAN 2 Lombok Timur varsity team celebrating their regional victory.'
-  },
-  {
-    id: 3,
-    imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=800',
-    title: 'Annual Art Exhibition',
-    category: 'Arts',
-    description: 'A showcase of creative talents from the senior art class.'
-  },
-  {
-    id: 4,
-    imageUrl: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&q=80&w=800',
-    title: 'Graduation Day',
-    category: 'Event',
-    description: 'The class of 2025 tossing their caps in celebration.'
-  },
-  {
-    id: 5,
-    imageUrl: 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?auto=format&fit=crop&q=80&w=800',
-    title: 'Campus Life',
-    category: 'General',
-    description: 'Students engaging in a study group at the campus quad.'
-  },
-  {
-    id: 6,
-    imageUrl: 'https://images.unsplash.com/photo-1542840410-3092f99611a3?auto=format&fit=crop&q=80&w=800',
-    title: 'Drama Club Performance',
-    category: 'Arts',
-    description: 'Scenes from the spectacular spring musical "The Odyssey".'
-  }
-];
+const formatCategoryLabel = (category: string) => {
+  if (category === 'All') return 'Semua';
+  if (category.toLowerCase() === 'general') return 'Umum';
+  if (category.toLowerCase() === 'academic') return 'Akademik';
+  if (category.toLowerCase() === 'event') return 'Kegiatan';
+  return category;
+};
 
 interface GallerySectionItem {
   id: string | number;
@@ -59,6 +25,7 @@ interface GallerySectionItem {
 
 interface GallerySectionProps {
   items?: GallerySectionItem[];
+  showViewAll?: boolean;
   socialLinks?: {
     facebook?: string;
     instagram?: string;
@@ -68,17 +35,18 @@ interface GallerySectionProps {
   };
 }
 
-export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
+export const GallerySection = ({ items = [], showViewAll = false, socialLinks }: GallerySectionProps) => {
   const [canShare, setCanShare] = useState(false);
   const [openShareId, setOpenShareId] = useState<string | number | null>(null);
+  const [copiedId, setCopiedId] = useState<string | number | null>(null);
 
   useEffect(() => {
-    setCanShare(!!navigator.share);
+    setCanShare(typeof navigator !== 'undefined' && !!navigator.share);
   }, []);
 
   const toggleShare = useCallback((e: React.MouseEvent, id: string | number) => {
     e.stopPropagation();
-    setOpenShareId(prev => prev === id ? null : id);
+    setOpenShareId((prev) => (prev === id ? null : id));
   }, []);
 
   useEffect(() => {
@@ -86,15 +54,19 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
     window.addEventListener('click', handleClickOutside);
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
-  const allItems = items && items.length > 0 ? items : galleryItems;
+
+  const allItems = items;
   const [filter, setFilter] = useState('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  
-  const categories = ['All', ...Array.from(new Set(allItems.map(item => item.category || 'General')))];
-  
-  const filteredItems = filter === 'All' 
-    ? allItems 
-    : allItems.filter(item => (item.category || 'General') === filter);
+
+  const uniqueCategories = Array.from(new Set(allItems.map((item) => item.category || 'Umum')));
+  const categories = ['All', ...uniqueCategories];
+  const showCategoryTabs = uniqueCategories.length > 1;
+
+  const filteredItems =
+    filter === 'All'
+      ? allItems
+      : allItems.filter((item) => (item.category || 'Umum') === filter);
 
   const openLightbox = (index: number) => {
     setLightboxIndex(index);
@@ -106,317 +78,348 @@ export const GallerySection = ({ items, socialLinks }: GallerySectionProps) => {
 
   const goToPrev = useCallback(() => {
     setLightboxIndex((prev) => {
-      if (prev === null) return null;
+      if (prev === null || filteredItems.length === 0) return null;
       return prev === 0 ? filteredItems.length - 1 : prev - 1;
     });
   }, [filteredItems.length]);
 
   const goToNext = useCallback(() => {
     setLightboxIndex((prev) => {
-      if (prev === null) return null;
+      if (prev === null || filteredItems.length === 0) return null;
       return prev === filteredItems.length - 1 ? 0 : prev + 1;
     });
   }, [filteredItems.length]);
 
-  // Keyboard navigation
   useEffect(() => {
     if (lightboxIndex === null) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeLightbox();
       if (e.key === 'ArrowLeft') goToPrev();
       if (e.key === 'ArrowRight') goToNext();
     };
-
     document.addEventListener('keydown', handleKeyDown);
-    // Lock body scroll
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [lightboxIndex, closeLightbox, goToPrev, goToNext]);
 
   const currentItem = lightboxIndex !== null ? filteredItems[lightboxIndex] : null;
 
+  const handleCopyLink = async (id: string | number, imageUrl: string) => {
+    const absoluteImageUrl = resolveUrl(imageUrl);
+    try {
+      await navigator.clipboard.writeText(absoluteImageUrl);
+      setCopiedId(id);
+      toast.success('Tautan dokumentasi berhasil disalin.');
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      toast.error('Tidak dapat menyalin tautan.');
+    }
+    setOpenShareId(null);
+  };
+
   return (
-    <section className="py-8 sm:py-10 lg:py-12 bg-gray-50 dark:bg-[#0a0a0a] transition-colors duration-300">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-8">
-          <h2 className="text-xl font-heading font-bold tracking-tight text-text-primary dark:text-text-darkPrimary sm:text-2xl text-balance">
-            Galeri <span className="text-primary">MAN 2 Lombok Timur</span>
-          </h2>
-          <p className="mt-2 text-sm text-text-secondary">
-            Dokumentasi kegiatan akademik, ekstrakurikuler, prestasi siswa, dan kehidupan madrasah.
-          </p>
+    <section
+      className="py-12 sm:py-16 lg:py-20 bg-[#F6F7F2] dark:bg-background-dark border-b border-border-light dark:border-border-dark transition-colors duration-300"
+      aria-labelledby="gallery-heading"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#26764F] dark:text-[#6EE7B7]">
+              Kehidupan &amp; Prestasi Madrasah
+            </p>
+            <h2
+              id="gallery-heading"
+              className="mt-1.5 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-text-primary dark:text-text-darkPrimary"
+            >
+              Galeri <span className="text-[#145C3B] dark:text-[#6EE7B7]">MAN 2 Lombok Timur</span>
+            </h2>
+            <p className="mt-2 text-sm text-text-secondary dark:text-text-darkSecondary">
+              Dokumentasi resmi kegiatan belajar, keagamaan, ekstrakurikuler, dan prestasi peserta didik.
+            </p>
+          </div>
+
+          {showViewAll && (
+            <Link
+              to="/gallery"
+              className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-xs sm:text-sm font-bold text-[#145C3B] dark:text-[#6EE7B7] hover:bg-[#E8F1EA] transition-colors shadow-sm shrink-0"
+            >
+              <span>Jelajahi Galeri Lengkap</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
-        {/* Filter Buttons */}
-        <div className="flex flex-wrap justify-center gap-1.5 mb-8">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setFilter(category)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
-                filter === category
-                  ? 'bg-primary text-white shadow-md scale-105'
-                  : 'bg-white dark:bg-[#1a1a1a] text-text-secondary hover:bg-gray-100 dark:hover:bg-gray-800 border border-border-light dark:border-border-dark'
-              }`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-
-        {/* Image Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
-          {filteredItems.map((item, index) => (
-            <div 
-              key={item.id}
-              className="group relative rounded-xl aspect-video bg-gray-200 dark:bg-gray-800 animate-in fade-in zoom-in duration-500 cursor-pointer"
-            >
-              {/* Image & Overlay Wrapper (with overflow-hidden) */}
-              <div 
-                className="absolute inset-0 rounded-xl overflow-hidden" 
-                onClick={() => openLightbox(index)}
+        {/* Category Tabs (Only shown if CMS has multiple distinct categories) */}
+        {showCategoryTabs && (
+          <div className="flex flex-wrap gap-2 mb-7">
+            {categories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setFilter(category)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  filter === category
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-white dark:bg-background-dark-elevated text-text-secondary dark:text-text-darkSecondary hover:bg-[#E8F1EA] hover:text-primary border border-border-light dark:border-border-dark'
+                }`}
               >
-                <img
-                  src={resolveUrl(item.imageUrl)}
-                  alt={item.title}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  loading="lazy"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
-                  <div className="flex justify-between items-end w-full gap-4">
-                    <div className="flex-1 min-w-0">
-                      <span className="inline-block px-2 py-0.5 bg-[#0f7b5f] text-white text-[10px] font-semibold rounded mb-1.5 w-fit">
-                        {item.category}
+                {formatCategoryLabel(category)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Gallery Grid OR Clean Empty State */}
+        {filteredItems.length === 0 ? (
+          <EditorialEmptyState
+            title="Belum Ada Foto Galeri"
+            description="Dokumentasi kegiatan dan prestasi madrasah akan tampil di sini setelah diunggah melalui portal pengelola."
+            icon={<Images className="w-6 h-6" />}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {filteredItems.map((item, index) => (
+              <div
+                key={item.id}
+                className="group relative rounded-2xl aspect-[4/3] bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark shadow-sm hover:shadow-lg transition-all duration-300"
+              >
+                {/* Clickable Image & Permanent Crisp Editorial Caption */}
+                <button
+                  type="button"
+                  onClick={() => openLightbox(index)}
+                  aria-label={`Lihat dokumentasi ${item.title}`}
+                  className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <img
+                    src={resolveUrl(item.imageUrl)}
+                    alt={item.title}
+                    className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = '1';
+                        img.src = '/hero-building.webp';
+                      }
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#092417]/90 via-[#092417]/30 to-transparent flex flex-col justify-end p-4 sm:p-5">
+                    {item.category && (
+                      <span className="inline-block px-2.5 py-0.5 bg-[#145C3B]/90 backdrop-blur-sm border border-white/15 text-[#E8F1EA] text-[10px] font-bold uppercase tracking-wider rounded-md mb-1.5 w-fit">
+                        {formatCategoryLabel(item.category)}
                       </span>
-                      <h3 className="text-base font-heading font-bold text-white mb-0.5 truncate">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-gray-200 line-clamp-2">
-                        {item.description}
-                      </p>
-                    </div>
-                    {/* Share Button Placeholder */}
-                    <div className="w-8 h-8 shrink-0"></div>
+                    )}
+                    <h3 className="text-sm sm:text-base font-heading font-bold text-white leading-snug line-clamp-2 pr-8">
+                      {item.title}
+                    </h3>
+                    {item.description && (
+                      <p className="mt-1 text-xs text-white/80 line-clamp-1">{item.description}</p>
+                    )}
+                  </div>
+                </button>
+
+                {/* Touch-Accessible Share Button (Top Right, No Hover Required) */}
+                <div className="absolute top-3 right-3 z-20">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={(e) => toggleShare(e, item.id)}
+                      className="w-9 h-9 rounded-xl bg-white/90 hover:bg-white backdrop-blur-md text-[#145C3B] flex items-center justify-center shadow-md transition-transform active:scale-95 border border-black/5"
+                      title="Bagikan foto"
+                      aria-label={`Bagikan ${item.title}`}
+                      aria-expanded={openShareId === item.id}
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </button>
+
+                    {openShareId === item.id && (
+                      <div
+                        className="absolute right-0 top-full mt-2 bg-white dark:bg-background-dark-elevated rounded-xl shadow-2xl border border-border-light dark:border-border-dark p-1.5 min-w-[185px] z-40"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex flex-col gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const absoluteImageUrl = resolveUrl(item.imageUrl);
+                              const text = `Lihat dokumentasi "${item.title}" di MAN 2 Lombok Timur: ${absoluteImageUrl}`;
+                              window.open(
+                                `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
+                                '_blank',
+                                'noopener,noreferrer'
+                              );
+                              setOpenShareId(null);
+                            }}
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-primary dark:text-text-darkPrimary hover:bg-[#F6F7F2] dark:hover:bg-background-dark-surface rounded-lg transition-colors text-left w-full"
+                          >
+                            <MessageCircle className="w-4 h-4 text-[#16A34A]" />
+                            WhatsApp
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const absoluteImageUrl = resolveUrl(item.imageUrl);
+                              window.open(
+                                `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(absoluteImageUrl)}`,
+                                '_blank',
+                                'noopener,noreferrer'
+                              );
+                              setOpenShareId(null);
+                            }}
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-primary dark:text-text-darkPrimary hover:bg-[#F6F7F2] dark:hover:bg-background-dark-surface rounded-lg transition-colors text-left w-full"
+                          >
+                            <Facebook className="w-4 h-4 text-[#1877F2]" />
+                            Facebook
+                          </button>
+
+                          {socialLinks?.instagram && socialLinks.instagram !== '#' && (
+                            <a
+                              href={socialLinks.instagram}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-primary dark:text-text-darkPrimary hover:bg-[#F6F7F2] dark:hover:bg-background-dark-surface rounded-lg transition-colors"
+                            >
+                              <Instagram className="w-4 h-4 text-[#E4405F]" />
+                              Instagram Resmi
+                            </a>
+                          )}
+
+                          {canShare && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const absoluteImageUrl = resolveUrl(item.imageUrl);
+                                try {
+                                  await navigator.share({
+                                    title: item.title,
+                                    text: `Dokumentasi "${item.title}" — MAN 2 Lombok Timur`,
+                                    url: absoluteImageUrl,
+                                  });
+                                } catch {
+                                  // Cancelled
+                                }
+                                setOpenShareId(null);
+                              }}
+                              className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#145C3B] hover:bg-[#E8F1EA]/70 rounded-lg transition-colors text-left w-full"
+                            >
+                              <Share2 className="w-4 h-4" />
+                              Bagikan Via Perangkat
+                            </button>
+                          )}
+
+                          <div className="h-px bg-border-light dark:bg-border-dark my-1" />
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink(item.id, item.imageUrl)}
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-text-primary dark:text-text-darkPrimary hover:bg-[#F6F7F2] dark:hover:bg-background-dark-surface rounded-lg transition-colors text-left w-full"
+                          >
+                            {copiedId === item.id ? (
+                              <Check className="w-4 h-4 text-[#16A34A]" />
+                            ) : (
+                              <Copy className="w-4 h-4 text-text-secondary" />
+                            )}
+                            Salin Tautan Foto
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
-
-              {/* Share Menu (Outside overflow-hidden) */}
-              <div className="absolute bottom-6 right-6 z-20">
-                <div className="relative">
-                  <button 
-                    onClick={(e) => toggleShare(e, item.id)}
-                    className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shadow-lg transition-all transform hover:scale-110 active:scale-95 opacity-0 group-hover:opacity-100 invisible group-hover:visible"
-                    title="Bagikan"
-                    aria-label="Bagikan"
-                  >
-                    <Share2 size={20} />
-                  </button>
-
-                  {openShareId === item.id && (
-                    <div 
-                      className="absolute right-0 bottom-full mb-3 bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-100 dark:border-gray-800 p-2 min-w-[180px] animate-in slide-in-from-bottom-2 fade-in duration-200 z-50 overflow-hidden"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex flex-col gap-1">
-                        <button 
-                          onClick={() => {
-                            const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(absoluteImageUrl)}`, '_blank', 'noopener,noreferrer');
-                            setOpenShareId(null);
-                          }}
-                          className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
-                        >
-                          <Facebook size={16} className="text-[#1877F2]" />
-                          Facebook
-                        </button>
-
-                        <button 
-                          onClick={() => {
-                            const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            const text = `Lihat galeri "${item.title}" di MAN 2 Lombok Timur: ${absoluteImageUrl}`;
-                            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-                            setOpenShareId(null);
-                          }}
-                          className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
-                        >
-                          <MessageCircle size={16} className="text-[#25D366]" />
-                          WhatsApp
-                        </button>
-
-                        <button 
-                          onClick={() => {
-                            const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            const text = `Lihat galeri "${item.title}" di MAN 2 Lombok Timur!`;
-                            window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(absoluteImageUrl)}&text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-                            setOpenShareId(null);
-                          }}
-                          className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
-                        >
-                          <Twitter size={16} className="text-[#1DA1F2]" />
-                          Twitter (X)
-                        </button>
-
-                        {socialLinks?.instagram && (
-                          <a 
-                            href={socialLinks.instagram} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-                          >
-                            <Instagram size={16} className="text-[#E4405F]" />
-                            Instagram
-                          </a>
-                        )}
-
-                        <div className="h-px bg-gray-100 dark:bg-gray-800 my-1"></div>
-
-                        {canShare && (
-                          <button 
-                            onClick={async () => {
-                              const absoluteImageUrl = resolveUrl(item.imageUrl);
-                              try {
-                                await navigator.share({
-                                  title: item.title,
-                                  text: `Lihat foto galeri "${item.title}" di MAN 2 Lombok Timur!`,
-                                  url: absoluteImageUrl,
-                                });
-                              } catch (err) {
-                                console.error('Error sharing:', err);
-                              }
-                              setOpenShareId(null);
-                            }}
-                            className="flex items-center gap-3 px-3 py-2 text-sm text-primary hover:bg-primary/5 rounded-lg transition-colors text-left w-full"
-                          >
-                            <Share2 size={16} />
-                            Opsi Berbagi Lainnya
-                          </button>
-                        )}
-
-                        <button 
-                          onClick={() => {
-                            const absoluteImageUrl = resolveUrl(item.imageUrl);
-                            navigator.clipboard.writeText(absoluteImageUrl);
-                            alert('Tautan gambar berhasil disalin!');
-                            setOpenShareId(null);
-                          }}
-                          className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors text-left w-full"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                          Salin Tautan
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Lightbox Modal */}
+      {/* Accessible Lightbox Modal */}
       {currentItem && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
           onClick={closeLightbox}
-          style={{ animation: 'fadeIn 0.2s ease-out' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={currentItem.title}
         >
-          {/* Backdrop */}
           <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" />
-          
-          {/* Content */}
-          <div 
-            className="relative z-10 flex flex-col items-center w-full max-w-5xl mx-4 sm:mx-8"
-            onClick={(e) => e.stopPropagation()}
-            style={{ animation: 'scaleIn 0.25s ease-out' }}
-          >
-            {/* Close Button */}
-            <button
-              onClick={closeLightbox}
-              className="absolute -top-12 right-0 sm:right-0 text-white/80 hover:text-white transition-colors z-20"
-              aria-label="Close lightbox"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
 
-            {/* Image Container */}
-            <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-black">
+          <div
+            className="relative z-10 flex flex-col items-center w-full max-w-5xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex items-center justify-between mb-3 px-1">
+              <span className="text-xs font-medium text-white/75">
+                {(lightboxIndex ?? 0) + 1} / {filteredItems.length}
+              </span>
+              <button
+                type="button"
+                onClick={closeLightbox}
+                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+                aria-label="Tutup pratinjau"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-[#07150E] border border-white/10">
               <img
-                src={currentItem.imageUrl}
+                src={resolveUrl(currentItem.imageUrl)}
                 alt={currentItem.title}
-                className="w-full max-h-[75vh] object-contain"
+                className="w-full max-h-[72vh] object-contain mx-auto"
               />
-              
-              {/* Image Info Overlay */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-6 pt-16">
+
+              <div className="bg-gradient-to-t from-black/95 via-black/80 to-black/50 p-4 sm:p-6 border-t border-white/10">
                 {currentItem.category && (
-                  <span className="inline-block px-3 py-1 bg-[#0f7b5f] text-white text-xs font-semibold rounded-md mb-2">
-                    {currentItem.category}
+                  <span className="inline-block px-2.5 py-0.5 bg-[#145C3B] text-[#E8F1EA] text-xs font-bold rounded-md mb-2">
+                    {formatCategoryLabel(currentItem.category)}
                   </span>
                 )}
-                <h3 className="text-xl sm:text-2xl font-heading font-bold text-white mb-1">
+                <h3 className="text-base sm:text-xl font-heading font-bold text-white leading-snug">
                   {currentItem.title}
                 </h3>
                 {currentItem.description && (
-                  <p className="text-sm sm:text-base text-gray-200 max-w-2xl">
+                  <p className="mt-1.5 text-xs sm:text-sm text-gray-200 max-w-3xl whitespace-pre-line leading-relaxed">
                     {currentItem.description}
                   </p>
                 )}
               </div>
-            </div>
 
-            {/* Navigation Arrows */}
-            {filteredItems.length > 1 && (
-              <>
-                <button
-                  onClick={(e) => { e.stopPropagation(); goToPrev(); }}
-                  className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-2 sm:-translate-x-14 w-12 h-12 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white transition-all duration-200 backdrop-blur-sm"
-                  aria-label="Previous image"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); goToNext(); }}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-2 sm:translate-x-14 w-12 h-12 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white transition-all duration-200 backdrop-blur-sm"
-                  aria-label="Next image"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
-              </>
-            )}
-
-            {/* Image Counter */}
-            <div className="mt-4 text-white/60 text-sm font-medium">
-              {lightboxIndex! + 1} / {filteredItems.length}
+              {filteredItems.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToPrev();
+                    }}
+                    className="absolute left-2 sm:left-4 top-[38%] -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full bg-black/50 hover:bg-[#145C3B] text-white transition-colors backdrop-blur-sm border border-white/20"
+                    aria-label="Foto sebelumnya"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToNext();
+                    }}
+                    className="absolute right-2 sm:right-4 top-[38%] -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full bg-black/50 hover:bg-[#145C3B] text-white transition-colors backdrop-blur-sm border border-white/20"
+                    aria-label="Foto berikutnya"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       )}
-
-      {/* Lightbox Animations */}
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes scaleIn {
-          from { opacity: 0; transform: scale(0.95); }
-          to { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
     </section>
   );
 };

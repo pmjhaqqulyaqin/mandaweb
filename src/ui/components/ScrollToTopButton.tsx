@@ -61,30 +61,30 @@ export function ScrollToTopButton() {
       aria-label="Kembali ke atas"
       style={{
         position: 'fixed',
-        bottom: '28px',
-        right: '28px',
+        bottom: '20px',
+        right: '20px',
         zIndex: 9990,
-        width: '40px',
-        height: '40px',
-        borderRadius: '10px',
-        border: 'none',
+        width: '44px',
+        height: '44px',
+        borderRadius: '14px',
+        border: '1px solid rgba(255,255,255,0.2)',
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0a523f 0%, #0f7b5f 50%, #0d6b52 100%)',
-        boxShadow: '0 4px 14px rgba(30, 130, 100, 0.35)',
+        background: 'linear-gradient(135deg, #0E442B 0%, #145C3B 55%, #26764F 100%)',
+        boxShadow: '0 8px 20px rgba(20, 92, 59, 0.35)',
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? 'translateY(0)' : 'translateY(60px)',
         transition: 'opacity 400ms cubic-bezier(0.4, 0, 0.2, 1), transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease',
         pointerEvents: isVisible ? 'auto' : 'none',
       }}
       onMouseEnter={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 6px 20px rgba(30, 130, 100, 0.5)';
+        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 10px 24px rgba(20, 92, 59, 0.45)';
         (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-3px)';
       }}
       onMouseLeave={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 14px rgba(30, 130, 100, 0.35)';
+        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 20px rgba(20, 92, 59, 0.35)';
         (e.currentTarget as HTMLButtonElement).style.transform = isVisible ? 'translateY(0)' : 'translateY(60px)';
       }}
     >

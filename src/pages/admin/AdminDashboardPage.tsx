@@ -27,6 +27,7 @@ import {
   DownloadsSectionAdmin,
 } from './components/MenusAnnouncementsDownloadsSection';
 import { PpdbSectionAdmin } from './components/PpdbSectionAdmin';
+import { AlumniSectionAdmin } from './components/AlumniSectionAdmin';
 import {
   ContactsSectionAdmin,
   SettingsSectionAdmin,
@@ -170,6 +171,7 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const unreadContacts = Number(overviewData?.counts?.unreadContacts ?? 0);
+  const pendingAlumni = Number(overviewData?.counts?.alumniPending ?? 0);
   const maintenanceMode = Boolean(overviewData?.security?.maintenanceMode);
   const recentLogs = overviewData?.recentLogs || [];
   const activeNavMeta = ADMIN_NAV_ITEMS.find((n) => n.id === activeTab);
@@ -211,6 +213,13 @@ export const AdminDashboardPage: React.FC = () => {
         return <DownloadsSectionAdmin />;
       case 'ppdb':
         return <PpdbSectionAdmin />;
+      case 'alumni':
+        return (
+          <AlumniSectionAdmin
+            onNavigateTab={selectTab}
+            onPendingCountSync={loadOverview}
+          />
+        );
       case 'contacts':
         return <ContactsSectionAdmin />;
       case 'settings':
@@ -235,6 +244,7 @@ export const AdminDashboardPage: React.FC = () => {
           schoolName={schoolName}
           logoUrl={resolvedLogo}
           unreadContacts={unreadContacts}
+          pendingAlumni={pendingAlumni}
           user={user}
           onLogout={handleLogout}
         />
@@ -277,6 +287,7 @@ export const AdminDashboardPage: React.FC = () => {
         schoolName={schoolName}
         logoUrl={resolvedLogo}
         unreadContacts={unreadContacts}
+        pendingAlumni={pendingAlumni}
         user={user}
         onLogout={handleLogout}
       />

@@ -8,6 +8,7 @@ import {
   Megaphone,
   Download,
   GraduationCap,
+  Users,
   Mail,
   Settings,
   ShieldCheck,
@@ -95,6 +96,15 @@ export const ADMIN_NAV_ITEMS = [
     keywords: 'ppdb pmb pendaftaran murid baru jalur kuota brosur sk',
     icon: GraduationCap,
     tintBg: 'bg-emerald-100/80 text-emerald-700',
+  },
+  {
+    id: 'alumni',
+    label: 'Keluarga Alumni',
+    shortLabel: 'Alumni',
+    subtitle: 'Pengajuan data lulusan, kisah inspiratif & agenda alumni',
+    keywords: 'alumni lulusan ikama reuni tracer kisah berbagi angkatan',
+    icon: Users,
+    tintBg: 'bg-teal-100/80 text-teal-700',
   },
   {
     id: 'contacts',

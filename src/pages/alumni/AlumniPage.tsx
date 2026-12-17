@@ -6,11 +6,12 @@ import { useSiteSettings } from '../../hooks/api/useSettings';
 import { usePages } from '../../hooks/api/usePages';
 import { useNews } from '../../hooks/api/useNews';
 import { useGallery } from '../../hooks/api/useGallery';
+import { useAlumniShowcase } from '../../hooks/api/useAlumni';
 import type { AlumniSubmissionType } from '../../lib/services/alumni';
 import {
   filterAlumniGallery,
   filterAlumniNews,
-  parseAlumniCmsPage,
+  resolveAlumniCmsContent,
 } from './alumniContentParser';
 import { AlumniHeroSection } from './components/AlumniHeroSection';
 import { AlumniAboutAndPillarsSection } from './components/AlumniAboutAndPillarsSection';
@@ -32,6 +33,7 @@ export const AlumniPage = () => {
   const { queryBySlug } = usePages();
   const { queryAll: newsQuery } = useNews();
   const { queryAll: galleryQuery } = useGallery();
+  const alumniShowcaseQuery = useAlumniShowcase();
 
   const alumniPageQuery = queryBySlug('alumni-profil');
 
@@ -40,20 +42,29 @@ export const AlumniPage = () => {
   const [triggerSeq, setTriggerSeq] = useState(0);
 
   const schoolName = get('school_name') || 'MAN 2 Lombok Timur';
+  const showcaseData = alumniShowcaseQuery.data;
 
   const parsedCms = useMemo(
-    () => parseAlumniCmsPage(alumniPageQuery.data),
-    [alumniPageQuery.data]
+    () => resolveAlumniCmsContent(showcaseData, alumniPageQuery.data),
+    [showcaseData, alumniPageQuery.data]
   );
 
   const { matched: alumniNews } = useMemo(
-    () => filterAlumniNews(newsQuery.data || []),
-    [newsQuery.data]
+    () =>
+      filterAlumniNews(newsQuery.data || [], {
+        includedIds: showcaseData?.includedNewsIds,
+        excludedIds: showcaseData?.excludedNewsIds,
+      }),
+    [newsQuery.data, showcaseData?.includedNewsIds, showcaseData?.excludedNewsIds]
   );
 
   const { matched: alumniGallery, years: galleryYears } = useMemo(
-    () => filterAlumniGallery(galleryQuery.data || []),
-    [galleryQuery.data]
+    () =>
+      filterAlumniGallery(galleryQuery.data || [], {
+        includedIds: showcaseData?.includedGalleryIds,
+        excludedIds: showcaseData?.excludedGalleryIds,
+      }),
+    [galleryQuery.data, showcaseData?.includedGalleryIds, showcaseData?.excludedGalleryIds]
   );
 
   const handleGoToUpdate = () => {
@@ -91,6 +102,9 @@ export const AlumniPage = () => {
         {/* 1. Hero Editorial */}
         <AlumniHeroSection
           schoolName={schoolName}
+          heroTitle={parsedCms.heroTitle}
+          heroSubtitle={parsedCms.heroSubtitle}
+          heroImageUrl={parsedCms.heroImageUrl}
           onExploreClick={() => scrollToSection('tentang-alumni')}
           onUpdateDataClick={handleGoToUpdate}
         />

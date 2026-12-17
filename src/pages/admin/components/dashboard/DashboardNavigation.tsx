@@ -19,6 +19,7 @@ interface DesktopSidebarProps {
   schoolName: string;
   logoUrl: string;
   unreadContacts: number;
+  pendingAlumni?: number;
   user: AdminUser | null;
   onLogout: () => void;
 }
@@ -31,6 +32,7 @@ export const DashboardSidebar: React.FC<DesktopSidebarProps> = ({
   schoolName,
   logoUrl,
   unreadContacts,
+  pendingAlumni = 0,
   user,
   onLogout,
 }) => {
@@ -87,7 +89,13 @@ export const DashboardSidebar: React.FC<DesktopSidebarProps> = ({
         {ADMIN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          const showBadge = item.id === 'contacts' && unreadContacts > 0;
+          const badgeCount =
+            item.id === 'contacts'
+              ? unreadContacts
+              : item.id === 'alumni'
+                ? pendingAlumni
+                : 0;
+          const showBadge = badgeCount > 0;
           return (
             <button
               key={item.id}
@@ -121,7 +129,7 @@ export const DashboardSidebar: React.FC<DesktopSidebarProps> = ({
                       : 'bg-orange-500 text-white shadow-sm'
                   }`}
                 >
-                  {unreadContacts > 99 ? '99+' : unreadContacts}
+                  {badgeCount > 99 ? '99+' : badgeCount}
                 </span>
               )}
             </button>
@@ -245,6 +253,7 @@ interface MobileMenuSheetProps {
   schoolName: string;
   logoUrl: string;
   unreadContacts: number;
+  pendingAlumni?: number;
   user: AdminUser | null;
   onLogout: () => void;
 }
@@ -257,6 +266,7 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
   schoolName,
   logoUrl,
   unreadContacts,
+  pendingAlumni = 0,
   user,
   onLogout,
 }) => {
@@ -326,7 +336,13 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
           {ADMIN_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
-            const showBadge = item.id === 'contacts' && unreadContacts > 0;
+            const badgeCount =
+              item.id === 'contacts'
+                ? unreadContacts
+                : item.id === 'alumni'
+                  ? pendingAlumni
+                  : 0;
+            const showBadge = badgeCount > 0;
             return (
               <button
                 key={item.id}
@@ -351,7 +367,7 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
                   </span>
                   {showBadge && (
                     <span className="px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">
-                      {unreadContacts}
+                      {badgeCount}
                     </span>
                   )}
                 </div>

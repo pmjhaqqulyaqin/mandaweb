@@ -13,6 +13,7 @@ require_once __DIR__ . '/lib/handlers_auth.php';
 require_once __DIR__ . '/lib/handlers_public.php';
 require_once __DIR__ . '/lib/profile_seed.php';
 require_once __DIR__ . '/lib/handlers_achievements.php';
+require_once __DIR__ . '/lib/handlers_alumni.php';
 require_once __DIR__ . '/lib/handlers_sync_ppdb.php';
 require_once __DIR__ . '/lib/handlers_dashboard.php';
 

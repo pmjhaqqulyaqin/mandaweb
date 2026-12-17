@@ -1,28 +1,16 @@
-export interface VerifiedAlumniMetric {
-  value: string;
-  label: string;
-  note?: string;
-}
+import type {
+  AlumniAgendaItem,
+  AlumniShowcaseConfig,
+  CuratedAlumniStory,
+  VerifiedAlumniMetric,
+} from '../../lib/services/alumni';
 
-export interface CuratedAlumniStory {
-  id: string;
-  name: string;
-  gradYear: string;
-  program?: string;
-  roleOrAchievement: string;
-  quoteOrSummary: string;
-  imageUrl?: string;
-}
-
-export interface AlumniAgendaItem {
-  id: string;
-  title: string;
-  dateText: string;
-  location?: string;
-  description: string;
-}
+export type { AlumniAgendaItem, CuratedAlumniStory, VerifiedAlumniMetric };
 
 export interface ParsedAlumniCmsContent {
+  heroTitle: string;
+  heroSubtitle: string;
+  heroImageUrl: string;
   aboutHtml: string;
   hasCustomAbout: boolean;
   metrics: VerifiedAlumniMetric[];
@@ -41,7 +29,7 @@ export interface AlumniGalleryItem {
   angkatanYear?: string;
 }
 
-const ALUMNI_KEYWORDS = [
+export const ALUMNI_KEYWORDS = [
   'alumni',
   'reuni',
   'ikatan alumni',
@@ -55,7 +43,7 @@ const ALUMNI_KEYWORDS = [
   'angkatan',
 ];
 
-function containsAlumniKeyword(text?: string | null): boolean {
+export function containsAlumniKeyword(text?: string | null): boolean {
   if (!text) return false;
   const lower = text.toLowerCase();
   return ALUMNI_KEYWORDS.some((kw) => lower.includes(kw));
@@ -89,82 +77,88 @@ function safeParseJsonArray<T>(raw?: string | null): T[] {
 }
 
 /**
- * Parses CMS `site_pages` (`slug = 'alumni-profil'`) strictly without fabricating metrics or profiles.
- * Admins can edit prose directly in the CMS Rich Text editor or optionally include verified
- * structured blocks inside `<script type="application/json" data-alumni-metrics|stories|agendas>`.
+ * Merges structured `site_alumni_showcase` (primary, XSS-safe) with fallback `site_pages` (`alumni-profil`).
  */
-export function parseAlumniCmsPage(page: any | null | undefined): ParsedAlumniCmsContent {
-  if (!page || typeof page.content !== 'string' || !page.content.trim()) {
-    return {
-      aboutHtml: '',
-      hasCustomAbout: false,
-      metrics: [],
-      stories: [],
-      agendas: [],
-      updatedAt: page?.updatedAt,
-    };
+export function resolveAlumniCmsContent(
+  showcase: AlumniShowcaseConfig | null | undefined,
+  page: any | null | undefined
+): ParsedAlumniCmsContent {
+  const rawPageHtml = typeof page?.content === 'string' ? page.content.trim() : '';
+
+  // Legacy fallback extraction (if legacy HTML still has script blocks before admin migrates via Showcase tab)
+  let fallbackMetrics: VerifiedAlumniMetric[] = [];
+  let fallbackStories: CuratedAlumniStory[] = [];
+  let fallbackAgendas: AlumniAgendaItem[] = [];
+
+  if (rawPageHtml) {
+    const mMatch = rawPageHtml.match(/<script[^>]*data-alumni-metrics[^>]*>([\s\S]*?)<\/script>/i);
+    if (mMatch?.[1]) {
+      fallbackMetrics = safeParseJsonArray<VerifiedAlumniMetric>(mMatch[1]).filter(
+        (m) => Boolean(m?.value && m?.label)
+      );
+    }
+    const sMatch = rawPageHtml.match(/<script[^>]*data-alumni-stories[^>]*>([\s\S]*?)<\/script>/i);
+    if (sMatch?.[1]) {
+      fallbackStories = safeParseJsonArray<CuratedAlumniStory>(sMatch[1]).filter(
+        (s) => Boolean(s?.name && s?.quoteOrSummary)
+      );
+    }
+    const aMatch = rawPageHtml.match(/<script[^>]*data-alumni-agendas[^>]*>([\s\S]*?)<\/script>/i);
+    if (aMatch?.[1]) {
+      fallbackAgendas = safeParseJsonArray<AlumniAgendaItem>(aMatch[1]).filter(
+        (a) => Boolean(a?.title && a?.dateText)
+      );
+    }
   }
 
-  let rawContent = page.content.trim();
-  let metrics: VerifiedAlumniMetric[] = [];
-  let stories: CuratedAlumniStory[] = [];
-  let agendas: AlumniAgendaItem[] = [];
-
-  // Extract optional structured CMS blocks if Humas has verified & published them
-  const metricsMatch = rawContent.match(
-    /<script[^>]*data-alumni-metrics[^>]*>([\s\S]*?)<\/script>/i
+  const chosenAboutRaw =
+    showcase?.aboutHtml && showcase.aboutHtml.trim() ? showcase.aboutHtml.trim() : rawPageHtml;
+  const cleanedAbout = stripRedaksiBox(
+    chosenAboutRaw.replace(/<script[^>]*data-alumni-[a-z-]+[^>]*>[\s\S]*?<\/script>/gi, '').trim()
   );
-  if (metricsMatch?.[1]) {
-    metrics = safeParseJsonArray<VerifiedAlumniMetric>(metricsMatch[1]).filter(
-      (m) => Boolean(m?.value && m?.label)
-    );
-  }
-
-  const storiesMatch = rawContent.match(
-    /<script[^>]*data-alumni-stories[^>]*>([\s\S]*?)<\/script>/i
-  );
-  if (storiesMatch?.[1]) {
-    stories = safeParseJsonArray<CuratedAlumniStory>(storiesMatch[1]).filter(
-      (s) => Boolean(s?.name && s?.quoteOrSummary)
-    );
-  }
-
-  const agendasMatch = rawContent.match(
-    /<script[^>]*data-alumni-agendas[^>]*>([\s\S]*?)<\/script>/i
-  );
-  if (agendasMatch?.[1]) {
-    agendas = safeParseJsonArray<AlumniAgendaItem>(agendasMatch[1]).filter(
-      (a) => Boolean(a?.title && a?.dateText)
-    );
-  }
-
-  // Strip JSON script blocks and editorial redaksi boxes from display HTML
-  rawContent = rawContent
-    .replace(/<script[^>]*data-alumni-[a-z-]+[^>]*>[\s\S]*?<\/script>/gi, '')
-    .trim();
-  const cleanHtml = stripRedaksiBox(rawContent);
-  const plainCheck = extractPlainSummary(cleanHtml);
-
-  // Guard against legacy JSON array page layouts accidentally falling through
+  const plainCheck = extractPlainSummary(cleanedAbout);
   const isJsonLayout = plainCheck.startsWith('[{') || plainCheck.startsWith('{"');
 
+  const activeMetrics = (showcase?.metrics?.length ? showcase.metrics : fallbackMetrics).filter(
+    (m) => Boolean(m?.value && m?.label) && m.isActive !== false
+  );
+  const publishedStories = (showcase?.stories?.length ? showcase.stories : fallbackStories).filter(
+    (s) => Boolean(s?.name && s?.quoteOrSummary) && (!s.status || s.status === 'Published')
+  );
+  const activeAgendas = (showcase?.agendas?.length ? showcase.agendas : fallbackAgendas).filter(
+    (a) => Boolean(a?.title && a?.dateText) && a.isActive !== false
+  );
+
   return {
-    aboutHtml: isJsonLayout ? '' : cleanHtml,
+    heroTitle: showcase?.heroTitle?.trim() || '',
+    heroSubtitle: showcase?.heroSubtitle?.trim() || '',
+    heroImageUrl: showcase?.heroImageUrl?.trim() || '',
+    aboutHtml: isJsonLayout ? '' : cleanedAbout,
     hasCustomAbout: !isJsonLayout && plainCheck.length > 20,
-    metrics,
-    stories,
-    agendas,
-    updatedAt: page.updatedAt,
+    metrics: activeMetrics,
+    stories: publishedStories,
+    agendas: activeAgendas,
+    updatedAt: showcase?.updatedAt || page?.updatedAt,
   };
 }
 
-export function filterAlumniNews(articles: any[] = []) {
+export function filterAlumniNews(
+  articles: any[] = [],
+  curation?: { includedIds?: string[]; excludedIds?: string[] }
+) {
+  const included = new Set(curation?.includedIds || []);
+  const excluded = new Set(curation?.excludedIds || []);
+
   const published = articles.filter(
     (a) => !a?.status || String(a.status).toLowerCase() === 'published'
   );
-  const matched = published.filter((a) =>
-    containsAlumniKeyword(`${a?.title || ''} ${a?.excerpt || ''} ${a?.category || ''}`)
-  );
+
+  const matched = published.filter((a) => {
+    const id = String(a?.id || '');
+    if (excluded.has(id)) return false;
+    if (included.has(id)) return true;
+    return containsAlumniKeyword(`${a?.title || ''} ${a?.excerpt || ''} ${a?.category || ''}`);
+  });
 
   return {
     matched,
@@ -178,10 +172,16 @@ export function extractAngkatanYear(text?: string | null): string | undefined {
   return match ? match[1] : undefined;
 }
 
-export function filterAlumniGallery(items: any[] = []): {
+export function filterAlumniGallery(
+  items: any[] = [],
+  curation?: { includedIds?: string[]; excludedIds?: string[] }
+): {
   matched: AlumniGalleryItem[];
   years: string[];
 } {
+  const included = new Set(curation?.includedIds || []);
+  const excluded = new Set(curation?.excludedIds || []);
+
   const normalized: AlumniGalleryItem[] = items
     .filter((g) => Boolean(g?.url))
     .map((g) => {
@@ -199,9 +199,11 @@ export function filterAlumniGallery(items: any[] = []): {
       };
     });
 
-  const matched = normalized.filter((item) =>
-    containsAlumniKeyword(`${item.title} ${item.description} ${item.category}`)
-  );
+  const matched = normalized.filter((item) => {
+    if (excluded.has(item.id)) return false;
+    if (included.has(item.id)) return true;
+    return containsAlumniKeyword(`${item.title} ${item.description} ${item.category}`);
+  });
 
   const years = Array.from(
     new Set(matched.map((m) => m.angkatanYear).filter((y): y is string => Boolean(y)))

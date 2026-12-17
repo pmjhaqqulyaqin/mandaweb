@@ -195,8 +195,17 @@ function mw_migrate_schema(PDO $pdo): void
             consent_given INTEGER NOT NULL DEFAULT 1,
             allow_story_contact INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'pending',
+            admin_notes TEXT NULL DEFAULT '',
+            reviewed_at TEXT NULL,
+            reviewed_by TEXT NULL,
             ip_address TEXT,
             created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS site_alumni_showcase (
+            id TEXT PRIMARY KEY,
+            config_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
 
@@ -235,6 +244,23 @@ function mw_migrate_schema(PDO $pdo): void
         CREATE INDEX IF NOT EXISTS idx_achievements_news_id ON site_achievements(news_id);
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
     ");
+
+    // Safely extend alumni_submissions for existing SQLite databases deployed prior to Admin Alumni module
+    $alumniCols = [];
+    foreach ($pdo->query("PRAGMA table_info('alumni_submissions')")->fetchAll() as $col) {
+        if (!empty($col['name'])) {
+            $alumniCols[(string)$col['name']] = true;
+        }
+    }
+    if (!isset($alumniCols['admin_notes'])) {
+        $pdo->exec("ALTER TABLE alumni_submissions ADD COLUMN admin_notes TEXT NULL DEFAULT ''");
+    }
+    if (!isset($alumniCols['reviewed_at'])) {
+        $pdo->exec('ALTER TABLE alumni_submissions ADD COLUMN reviewed_at TEXT NULL');
+    }
+    if (!isset($alumniCols['reviewed_by'])) {
+        $pdo->exec('ALTER TABLE alumni_submissions ADD COLUMN reviewed_by TEXT NULL');
+    }
 
     if (function_exists('mw_run_one_time_migrations')) {
         mw_run_one_time_migrations($pdo);

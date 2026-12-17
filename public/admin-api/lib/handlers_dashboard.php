@@ -27,6 +27,8 @@ function mw_handle_dashboard(string $method, string $subPath): void
             'downloads' => (int)$pdo->query('SELECT COUNT(*) FROM site_downloads')->fetchColumn(),
             'unreadContacts' => (int)$pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn(),
             'totalContacts' => (int)$pdo->query('SELECT COUNT(*) FROM contact_messages')->fetchColumn(),
+            'alumniPending' => (int)$pdo->query("SELECT COUNT(*) FROM alumni_submissions WHERE status = 'pending'")->fetchColumn(),
+            'alumniTotal' => (int)$pdo->query('SELECT COUNT(*) FROM alumni_submissions')->fetchColumn(),
             'admins' => (int)$pdo->query('SELECT COUNT(*) FROM admin_users WHERE is_active = 1')->fetchColumn(),
             'settings' => (int)$pdo->query('SELECT COUNT(*) FROM site_settings')->fetchColumn(),
             'ppdb' => (int)$pdo->query('SELECT COUNT(*) FROM site_ppdb')->fetchColumn(),
@@ -624,6 +626,11 @@ function mw_handle_dashboard(string $method, string $subPath): void
 
     // ── ACHIEVEMENTS (KEJUARAAN & PRESTASI) CRUD ──
     if (mw_handle_achievements_dashboard($pdo, $admin, $method, $subPath)) {
+        return;
+    }
+
+    // ── ALUMNI MANAGEMENT & SHOWCASE ──
+    if (mw_handle_alumni_dashboard($pdo, $admin, $method, $subPath)) {
         return;
     }
 

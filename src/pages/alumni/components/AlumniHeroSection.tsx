@@ -1,17 +1,25 @@
 import { ArrowDownRight, GraduationCap, HeartHandshake, Sparkles } from 'lucide-react';
 import { PageBreadcrumb } from '../../../ui/components/PageBreadcrumb';
+import { resolveAssetUrl } from '../../../lib/api';
 
 export interface AlumniHeroSectionProps {
   schoolName?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  heroImageUrl?: string;
   onExploreClick: () => void;
   onUpdateDataClick: () => void;
 }
 
 export const AlumniHeroSection = ({
   schoolName = 'MAN 2 Lombok Timur',
+  heroTitle,
+  heroSubtitle,
+  heroImageUrl,
   onExploreClick,
   onUpdateDataClick,
 }: AlumniHeroSectionProps) => {
+  const resolvedHeroImg = heroImageUrl ? resolveAssetUrl(heroImageUrl) : '/hero-building.webp';
   return (
     <section
       className="relative overflow-hidden bg-gradient-to-br from-[#0E442B] via-[#145C3B] to-[#1D6B46] text-white border-b border-white/10"
@@ -46,14 +54,19 @@ export const AlumniHeroSection = ({
               id="alumni-hero-title"
               className="text-3xl sm:text-4xl lg:text-[3.125rem] font-heading font-extrabold tracking-tight text-white leading-[1.12]"
             >
-              Satu Almamater,
-              <span className="block text-[#A7F3D0] mt-1">Sejuta Cerita.</span>
+              {heroTitle ? (
+                heroTitle
+              ) : (
+                <>
+                  Satu Almamater,
+                  <span className="block text-[#A7F3D0] mt-1">Sejuta Cerita.</span>
+                </>
+              )}
             </h1>
 
             <p className="mt-4 sm:mt-5 text-[15px] sm:text-base lg:text-[17px] text-[#E8F1EA]/92 leading-relaxed max-w-2xl">
-              Menyambung silaturahmi lintas angkatan lulusan {schoolName}. Dari ruang belajar di
-              Kecamatan Wanasaba menuju beragam pengabdian di perguruan tinggi, dunia profesi,
-              kewirausahaan, dan pengabdian masyarakat.
+              {heroSubtitle ||
+                `Menyambung silaturahmi lintas angkatan lulusan ${schoolName}. Dari ruang belajar di Kecamatan Wanasaba menuju beragam pengabdian di perguruan tinggi, dunia profesi, kewirausahaan, dan pengabdian masyarakat.`}
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -94,7 +107,7 @@ export const AlumniHeroSection = ({
             <div className="relative rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-[#0B3521]">
               <div className="aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] w-full overflow-hidden">
                 <img
-                  src="/hero-building.webp"
+                  src={resolvedHeroImg}
                   alt={`Gedung utama kampus ${schoolName} di Kecamatan Wanasaba`}
                   className="w-full h-full object-cover object-center"
                 />

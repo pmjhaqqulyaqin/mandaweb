@@ -135,6 +135,10 @@ function mw_handle_public(string $method, string $subPath): void
         return;
     }
 
+    if (mw_handle_alumni_public($pdo, $method, $subPath)) {
+        return;
+    }
+
     if ($method === 'GET' && preg_match('#^/public/pages/slug/([^/]+)$#', $subPath, $m)) {
         $slug = strtolower(trim(urldecode($m[1])));
         $stmt = $pdo->prepare(
@@ -296,72 +300,35 @@ function mw_handle_public(string $method, string $subPath): void
 
         $now = mw_now_iso();
         $id = mw_uuid_v4();
-        $typeLabel = $submissionType === 'contribution'
-            ? 'Alumni Berbagi'
-            : ($submissionType === 'story' ? 'Kisah Alumni' : 'Pembaruan Data');
 
-        $summaryLines = [
-            'Jenis Pengajuan: ' . $typeLabel,
-            'Nama Lengkap: ' . $fullName,
-            'Tahun Lulus: ' . $gradYear . ($entryYear !== '' ? ' (Masuk ' . $entryYear . ')' : ''),
-            $program !== '' ? 'Program / Jurusan: ' . $program : null,
-            $city !== '' ? 'Domisili: ' . $city : null,
-            $activityStatus !== '' ? 'Aktivitas Saat Ini: ' . $activityStatus : null,
-            $institutionOrCompany !== '' ? 'Kampus / Instansi / Usaha: ' . $institutionOrCompany : null,
-            'Email: ' . $email,
-            $phone !== '' ? 'No. HP / WhatsApp: ' . $phone : null,
-            $contributionInterest !== '' ? 'Minat Kontribusi: ' . $contributionInterest : null,
-            'Persetujuan Data Pribadi: Ya (UU PDP)',
-            'Bersedia Dihubungi untuk Profil Publik: ' . ($allowStoryContact === 1 ? 'Ya' : 'Tidak'),
-            $message !== '' ? "Catatan / Kisah:\n" . $message : null,
-        ];
-        $inboxMessage = mw_clean_text(implode("\n", array_values(array_filter($summaryLines))), 2500);
-        $inboxSubject = mw_clean_text('[Alumni - ' . $typeLabel . '] ' . $fullName . ' (Lulus ' . $gradYear . ')', 160);
-
-        $pdo->beginTransaction();
-        try {
-            $stmt = $pdo->prepare(
-                'INSERT INTO alumni_submissions (
-                    id, submission_type, full_name, grad_year, entry_year, program, city,
-                    activity_status, institution_or_company, email, phone, contribution_interest,
-                    message, consent_given, allow_story_contact, status, ip_address, created_at, updated_at
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)'
-            );
-            $stmt->execute([
-                $id,
-                $submissionType,
-                $fullName,
-                $gradYear,
-                $entryYear,
-                $program,
-                $city,
-                $activityStatus,
-                $institutionOrCompany,
-                $email,
-                $phone,
-                $contributionInterest,
-                $message,
-                $allowStoryContact,
-                'pending',
-                $ip,
-                $now,
-                $now,
-            ]);
-
-            $inboxId = mw_uuid_v4();
-            $inboxStmt = $pdo->prepare(
-                'INSERT INTO contact_messages (id, name, email, subject, message, status, ip_address, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $inboxStmt->execute([$inboxId, $fullName, $email, $inboxSubject, $inboxMessage, 'unread', $ip, $now, $now]);
-
-            $pdo->commit();
-        } catch (Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
-        }
+        $stmt = $pdo->prepare(
+            'INSERT INTO alumni_submissions (
+                id, submission_type, full_name, grad_year, entry_year, program, city,
+                activity_status, institution_or_company, email, phone, contribution_interest,
+                message, consent_given, allow_story_contact, status, admin_notes, ip_address, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $id,
+            $submissionType,
+            $fullName,
+            $gradYear,
+            $entryYear,
+            $program,
+            $city,
+            $activityStatus,
+            $institutionOrCompany,
+            $email,
+            $phone,
+            $contributionInterest,
+            $message,
+            $allowStoryContact,
+            'pending',
+            '',
+            $ip,
+            $now,
+            $now,
+        ]);
 
         mw_json([
             'id' => $id,

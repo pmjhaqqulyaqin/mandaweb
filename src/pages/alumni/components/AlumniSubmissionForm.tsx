@@ -89,6 +89,10 @@ export const AlumniSubmissionForm = ({
   for (let y = CURRENT_YEAR; y >= 1985; y--) {
     gradYearOptions.push(String(y));
   }
+  const entryYearOptions: string[] = [];
+  for (let y = CURRENT_YEAR; y >= 1980; y--) {
+    entryYearOptions.push(String(y));
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -328,6 +332,29 @@ export const AlumniSubmissionForm = ({
 
                     <div>
                       <label
+                        htmlFor="alumni-entry-year"
+                        className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
+                      >
+                        Tahun Masuk <span className="text-xs font-normal text-[#68736C]">(Opsional)</span>
+                      </label>
+                      <select
+                        id="alumni-entry-year"
+                        name="entryYear"
+                        value={entryYear}
+                        onChange={(e) => setEntryYear(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-sm text-[#26352D] dark:text-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-[#145C3B]"
+                      >
+                        <option value="">Pilih Tahun Masuk (Opsional)</option>
+                        {entryYearOptions.map((y) => (
+                          <option key={y} value={y}>
+                            Masuk {y}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
                         htmlFor="alumni-grad-year"
                         className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
                       >
@@ -375,6 +402,25 @@ export const AlumniSubmissionForm = ({
 
                     <div>
                       <label
+                        htmlFor="alumni-city"
+                        className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
+                      >
+                        Kota / Wilayah Domisili
+                      </label>
+                      <input
+                        id="alumni-city"
+                        name="city"
+                        type="text"
+                        maxLength={100}
+                        placeholder="Contoh: Mataram / Yogyakarta / Jakarta"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-sm text-[#26352D] dark:text-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-[#145C3B]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
                         htmlFor="alumni-email"
                         className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
                       >
@@ -412,7 +458,7 @@ export const AlumniSubmissionForm = ({
                       />
                     </div>
 
-                    <div>
+                    <div className="sm:col-span-2">
                       <label
                         htmlFor="alumni-activity"
                         className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
@@ -433,25 +479,6 @@ export const AlumniSubmissionForm = ({
                           </option>
                         ))}
                       </select>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="alumni-city"
-                        className="block text-sm font-semibold text-[#26352D] dark:text-text-darkPrimary mb-1.5"
-                      >
-                        Kota / Wilayah Domisili
-                      </label>
-                      <input
-                        id="alumni-city"
-                        name="city"
-                        type="text"
-                        maxLength={100}
-                        placeholder="Contoh: Mataram / Yogyakarta / Jakarta"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-background-dark-elevated border border-border-light dark:border-border-dark text-sm text-[#26352D] dark:text-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-[#145C3B]"
-                      />
                     </div>
 
                     <div className="sm:col-span-2">

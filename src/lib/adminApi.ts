@@ -188,6 +188,60 @@ export const adminDashboardApi = {
   // PPDB / PMB
   getPpdb: () => adminFetch<any>('/dashboard/ppdb'),
   savePpdb: (data: any) => adminFetch<any>('/dashboard/ppdb', { method: 'PUT', data }),
+  // Alumni Management & Showcase
+  listAlumniSubmissions: () => adminFetch<any[]>('/dashboard/alumni/submissions'),
+  updateAlumniSubmission: (
+    id: string,
+    data: { status: 'pending' | 'reviewed' | 'approved' | 'archived'; adminNotes?: string }
+  ) =>
+    adminFetch<any>(`/dashboard/alumni/submissions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      data,
+    }),
+  deleteAlumniSubmission: (id: string) =>
+    adminFetch<any>(`/dashboard/alumni/submissions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      data: {},
+    }),
+  downloadAlumniCsv: async (params: {
+    status?: string;
+    type?: string;
+    gradYear?: string;
+    storyReady?: boolean;
+    q?: string;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params.status && params.status !== 'ALL') sp.set('status', params.status);
+    if (params.type && params.type !== 'ALL') sp.set('type', params.type);
+    if (params.gradYear && params.gradYear !== 'ALL') sp.set('gradYear', params.gradYear);
+    if (params.storyReady) sp.set('storyReady', '1');
+    if (params.q && params.q.trim()) sp.set('q', params.q.trim());
+
+    const qs = sp.toString();
+    const res = await fetch(`${ADMIN_API_BASE_URL}/dashboard/alumni/submissions/export${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      throw new Error(errJson?.message || 'Gagal mengekspor data alumni.');
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] || `rekap-data-alumni-${new Date().toISOString().slice(0, 10)}.csv`;
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(objectUrl);
+  },
+  getAlumniShowcase: () => adminFetch<any>('/dashboard/alumni/showcase'),
+  saveAlumniShowcase: (data: any) =>
+    adminFetch<any>('/dashboard/alumni/showcase', { method: 'PUT', data }),
   // Legacy public API sync (chunked to avoid oversized single JSON payloads)
   syncLegacyPublicData: async (overwrite = false) => {
     const safeFetch = async <T,>(path: string, fallback: T): Promise<{ ok: boolean; data: T }> => {

@@ -252,9 +252,9 @@ export const OverviewSection: React.FC<OverviewProps> = ({
   const quickShortcuts = [
     { label: 'Berita', sub: `${newsPublishedCount} terbit`, tab: 'news', icon: Newspaper, chipCls: 'bg-violet-100/80 text-violet-700' },
     { label: 'Prestasi', sub: `${Number(counts.achievements ?? 0)} data`, tab: 'achievements', icon: Trophy, chipCls: 'bg-amber-100/80 text-amber-700' },
+    { label: 'Alumni', sub: `${Number(counts.alumniTotal ?? 0)} masuk`, tab: 'alumni', icon: Users, chipCls: 'bg-teal-100/80 text-teal-700' },
     { label: 'Halaman', sub: `${pagesCount} slug`, tab: 'pages', icon: FileText, chipCls: 'bg-sky-100/80 text-sky-700' },
     { label: 'Popup', sub: `${announcementsCount} aktif`, tab: 'announcements', icon: Megaphone, chipCls: 'bg-pink-100/80 text-pink-700' },
-    { label: 'Menu', sub: `${menusCount} tautan`, tab: 'menus', icon: MenuIcon, chipCls: 'bg-cyan-100/80 text-cyan-700' },
     { label: 'PPDB', sub: counts.ppdb ? 'Aktif' : 'Default', tab: 'ppdb', icon: GraduationCap, chipCls: 'bg-emerald-100/80 text-emerald-700' },
   ];
 
@@ -528,7 +528,7 @@ export const OverviewSection: React.FC<OverviewProps> = ({
               <Layers className="w-4 h-4 text-violet-600 shrink-0" />
               Akses Cepat Modul Website
             </h3>
-            <span className="text-[11px] text-slate-400 shrink-0">12 Modul CMS</span>
+            <span className="text-[11px] text-slate-400 shrink-0">13 Modul CMS</span>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {quickShortcuts.map((sc) => {

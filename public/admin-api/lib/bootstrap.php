@@ -94,7 +94,7 @@ function mw_send_security_headers(): void
     }
     header_remove('X-Powered-By');
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: DENY');
+    header("Content-Security-Policy: frame-ancestors 'self' https://app.mandualotim.sch.id");
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');

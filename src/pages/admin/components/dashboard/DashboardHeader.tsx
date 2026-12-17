@@ -50,6 +50,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const profileRef = useRef<HTMLDivElement>(null);
 
   const activeNav = ADMIN_NAV_ITEMS.find((n) => n.id === activeTab) || ADMIN_NAV_ITEMS[0];
+  const isEmbeddedInApp = typeof window !== 'undefined' && window.self !== window.top;
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -213,8 +214,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {/* View Public Site Pill */}
           <Link
             to="/"
-            target="_blank"
-            rel="noopener noreferrer"
+            target={isEmbeddedInApp ? undefined : '_blank'}
+            rel={isEmbeddedInApp ? undefined : 'noopener noreferrer'}
             className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-indigo-100 hover:border-violet-300 text-xs font-semibold text-slate-700 transition-colors"
           >
             <span>Lihat Website</span>
@@ -352,8 +353,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 </button>
                 <Link
                   to="/"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target={isEmbeddedInApp ? undefined : '_blank'}
+                  rel={isEmbeddedInApp ? undefined : 'noopener noreferrer'}
                   onClick={() => setProfileOpen(false)}
                   className="sm:hidden w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-violet-50 text-slate-700 font-medium"
                 >

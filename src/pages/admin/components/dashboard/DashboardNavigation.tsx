@@ -260,6 +260,8 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
   user,
   onLogout,
 }) => {
+  const isEmbeddedInApp = typeof window !== 'undefined' && window.self !== window.top;
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -364,8 +366,8 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
         <div className="p-4 pt-2 border-t border-indigo-100/80 grid grid-cols-2 gap-2.5 bg-white/70">
           <Link
             to="/"
-            target="_blank"
-            rel="noopener noreferrer"
+            target={isEmbeddedInApp ? undefined : '_blank'}
+            rel={isEmbeddedInApp ? undefined : 'noopener noreferrer'}
             onClick={onClose}
             className="min-h-[44px] rounded-2xl bg-white border border-indigo-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5"
           >

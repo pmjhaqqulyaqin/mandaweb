@@ -1,5 +1,6 @@
 import React from 'react';
 import DOMPurify from 'dompurify';
+import { normalizeBareParagraphs } from '../lib/htmlNormalizer';
 
 interface SafeHtmlProps {
   content: string;
@@ -76,7 +77,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
-  return DOMPurify.sanitize(html, {
+  const normalized = normalizeBareParagraphs(html);
+  return DOMPurify.sanitize(normalized, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[/#])/i,

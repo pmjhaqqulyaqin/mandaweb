@@ -654,7 +654,7 @@ export const PagesSectionAdmin: React.FC = () => {
               onChange={setContent}
               required
               rows={8}
-              placeholder="<p>Tuliskan konten halaman profil madrasah...</p>"
+              placeholder="Tuliskan konten halaman profil madrasah..."
             />
 
             <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-indigo-100/80">
@@ -797,7 +797,7 @@ export const PagesSectionAdmin: React.FC = () => {
             <SafeHtml
               content={previewItem.content || ''}
               as="article"
-              className="prose prose-sm max-w-none prose-headings:font-heading prose-a:text-violet-700"
+              className="manda-prose max-w-none"
             />
           </div>
         )}

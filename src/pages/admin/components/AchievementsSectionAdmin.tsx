@@ -731,7 +731,7 @@ export const AchievementsSectionAdmin: React.FC<AchievementsSectionAdminProps> =
               value={storyContent}
               onChange={setStoryContent}
               rows={6}
-              placeholder="<p>Ceritakan proses persiapan, jalannya kompetisi, kontribusi pembimbing, dan makna inspiratif capaian ini...</p>"
+              placeholder="Ceritakan proses persiapan, jalannya kompetisi, kontribusi pembimbing, dan makna inspiratif capaian ini..."
             />
 
             {/* Status & Sorotan */}

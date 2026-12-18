@@ -1258,7 +1258,7 @@ export const AlumniSectionAdmin: React.FC<AlumniSectionAdminProps> = ({
               value={showcase.aboutHtml}
               onChange={(html) => setShowcase((prev) => ({ ...prev, aboutHtml: html }))}
               rows={7}
-              placeholder="<p>Tuliskan sambutan, visi kebersamaan, atau sejarah singkat ikatan alumni...</p>"
+              placeholder="Tuliskan sambutan, visi kebersamaan, atau sejarah singkat ikatan alumni..."
             />
 
             <div className="flex justify-end pt-2 border-t border-indigo-100/80">

@@ -388,7 +388,7 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
               onChange={setContent}
               required
               rows={8}
-              placeholder="<p>Tuliskan isi berita madrasah di sini...</p>"
+              placeholder="Tuliskan isi berita madrasah di sini..."
             />
 
             <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-indigo-100/80">
@@ -591,7 +591,7 @@ export const NewsSectionAdmin: React.FC<NewsSectionAdminProps> = ({ openCreateSi
             <SafeHtml
               content={previewItem.content || ''}
               as="article"
-              className="prose prose-sm max-w-none prose-headings:font-heading prose-a:text-violet-700 prose-img:rounded-xl"
+              className="manda-prose max-w-none"
             />
           </div>
         )}

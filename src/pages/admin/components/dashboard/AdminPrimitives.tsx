@@ -1,29 +1,21 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useId, useState } from 'react';
 import {
   AlertCircle,
-  Bold,
   ChevronLeft,
   ChevronRight,
-  Code2,
-  Eye,
-  Heading2,
-  ImagePlus,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
   LucideIcon,
-  Pilcrow,
-  Quote,
   RefreshCw,
   Search,
   Upload,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import SafeHtml from '../../../../components/SafeHtml';
 import { resolveAssetUrl } from '../../../../lib/api';
 import { adminDashboardApi } from '../../../../lib/adminApi';
+
+const LazyAdminRichTextEditor = React.lazy(() =>
+  import('../editor/AdminRichTextEditor').then((m) => ({ default: m.AdminRichTextEditor }))
+);
 
 /* ── Surface & Layout Primitives ── */
 
@@ -333,7 +325,7 @@ export const AdminMediaField: React.FC<AdminMediaFieldProps> = ({
   );
 };
 
-/* ── Rich HTML Assist + SafeHtml Preview Editor ── */
+/* ── Word-like WYSIWYG Rich Text Editor (Tiptap + Mobile Focus Canvas) ── */
 
 interface AdminHtmlEditorProps {
   label: string;
@@ -349,151 +341,37 @@ export const AdminHtmlEditor: React.FC<AdminHtmlEditorProps> = ({
   label,
   value,
   onChange,
-  placeholder = '<p>Tuliskan konten di sini...</p>',
+  placeholder = 'Tuliskan isi konten di sini...',
   required = false,
   rows = 8,
-  helperText = 'Mendukung HTML aman. Gunakan toolbar di atas atau tab Pratinjau untuk melihat hasil.',
+  helperText = 'Editor visual ala Word — langsung ketik, tempel naskah dari Word/WhatsApp, atau sisipkan foto.',
 }) => {
-  const textareaId = useId();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<'write' | 'preview'>('write');
-  const [insertingImg, setInsertingImg] = useState(false);
-
-  const wrapSelection = (before: string, after: string, fallbackText = '') => {
-    const el = textareaRef.current;
-    if (!el) {
-      onChange(`${value}${before}${fallbackText}${after}`);
-      return;
-    }
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const selected = value.slice(start, end) || fallbackText;
-    const updated = value.slice(0, start) + before + selected + after + value.slice(end);
-    onChange(updated);
-    requestAnimationFrame(() => {
-      el.focus();
-      const pos = start + before.length + selected.length;
-      el.setSelectionRange(pos, pos);
-    });
-  };
-
-  const handleInsertImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setInsertingImg(true);
-    try {
-      const res = await adminDashboardApi.uploadFile(file, 'image');
-      wrapSelection(`\n<figure>\n  <img src="${res.publicUrl}" alt="${file.name.replace(/["<>]/g, '')}" />\n</figure>\n`, '', '');
-      toast.success('Gambar disisipkan ke dalam artikel.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Gagal mengunggah gambar sisipan.');
-    } finally {
-      setInsertingImg(false);
-    }
-  };
+  const editorId = useId();
 
   return (
     <AdminField
       label={label}
-      htmlFor={textareaId}
+      htmlFor={editorId}
       required={required}
       helperText={helperText}
-      rightSlot={
-        <div className="inline-flex items-center p-0.5 rounded-full bg-indigo-50/90 border border-indigo-100">
-          <button
-            type="button"
-            onClick={() => setMode('write')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
-              mode === 'write' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            <Code2 className="w-3 h-3" />
-            Editor
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('preview')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
-              mode === 'preview' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            <Eye className="w-3 h-3" />
-            Pratinjau
-          </button>
-        </div>
-      }
     >
-      {mode === 'write' ? (
-        <div className="rounded-2xl border border-indigo-100/95 bg-white/95 shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-violet-400/40 focus-within:border-violet-400 transition-all">
-          <div className="flex flex-wrap items-center gap-1 px-2.5 py-2 border-b border-indigo-50 bg-indigo-50/40">
-            {[
-              { icon: Pilcrow, title: 'Paragraf', action: () => wrapSelection('<p>', '</p>', 'Teks paragraf') },
-              { icon: Heading2, title: 'Subjudul H2', action: () => wrapSelection('\n<h2>', '</h2>\n', 'Subjudul') },
-              { icon: Bold, title: 'Tebal', action: () => wrapSelection('<strong>', '</strong>', 'teks tebal') },
-              { icon: Italic, title: 'Miring', action: () => wrapSelection('<em>', '</em>', 'teks miring') },
-              { icon: Quote, title: 'Kutipan', action: () => wrapSelection('\n<blockquote><p>', '</p></blockquote>\n', 'Kutipan penting') },
-              { icon: List, title: 'Daftar Poin', action: () => wrapSelection('\n<ul>\n  <li>', '</li>\n</ul>\n', 'Poin 1') },
-              { icon: ListOrdered, title: 'Daftar Angka', action: () => wrapSelection('\n<ol>\n  <li>', '</li>\n</ol>\n', 'Langkah 1') },
-              { icon: Link2, title: 'Tautan', action: () => wrapSelection('<a href="https://" target="_blank" rel="noopener noreferrer">', '</a>', 'Teks Tautan') },
-            ].map((tool) => {
-              const ToolIcon = tool.icon;
-              return (
-                <button
-                  key={tool.title}
-                  type="button"
-                  onClick={tool.action}
-                  title={tool.title}
-                  aria-label={tool.title}
-                  className="min-w-[34px] min-h-[34px] rounded-xl text-slate-600 hover:bg-white hover:text-violet-700 hover:shadow-sm inline-flex items-center justify-center transition-all"
-                >
-                  <ToolIcon className="w-3.5 h-3.5" />
-                </button>
-              );
-            })}
-            <label
-              title="Unggah & sisipkan gambar ke konten"
-              className={`ml-auto inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-xl bg-white border border-indigo-100 hover:border-violet-300 text-[11px] font-semibold text-violet-700 cursor-pointer shadow-sm ${
-                insertingImg ? 'opacity-60 pointer-events-none' : ''
-              }`}
-            >
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>{insertingImg ? 'Mengunggah...' : 'Sisip Gambar'}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={handleInsertImage}
-                disabled={insertingImg}
-              />
-            </label>
+      <Suspense
+        fallback={
+          <div className="min-h-[240px] rounded-2xl border border-indigo-100 bg-white/90 flex items-center justify-center text-xs text-slate-400">
+            Memuat editor visual...
           </div>
-          <textarea
-            id={textareaId}
-            ref={textareaRef}
-            required={required}
-            rows={rows}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono text-slate-800 bg-transparent border-0 focus:outline-none resize-y"
-          />
-        </div>
-      ) : (
-        <div className="min-h-[210px] max-h-[420px] overflow-y-auto p-4 rounded-2xl border border-indigo-100 bg-white/95">
-          {value.trim() ? (
-            <SafeHtml
-              content={value}
-              as="article"
-              className="prose prose-sm max-w-none prose-headings:font-heading prose-a:text-violet-700 prose-img:rounded-xl"
-            />
-          ) : (
-            <p className="text-xs text-slate-400 text-center py-12">
-              Belum ada isi konten untuk dipratinjau.
-            </p>
-          )}
-        </div>
-      )}
+        }
+      >
+        <LazyAdminRichTextEditor
+          id={editorId}
+          label={label}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          required={required}
+          rows={rows}
+        />
+      </Suspense>
     </AdminField>
   );
 };

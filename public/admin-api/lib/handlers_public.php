@@ -107,7 +107,7 @@ function mw_handle_public(string $method, string $subPath): void
                 }
             }
             if (empty($r['excerpt']) && !empty($r['content'])) {
-                $r['excerpt'] = mb_substr(trim(strip_tags((string)$r['content'])), 0, 220, 'UTF-8');
+                $r['excerpt'] = mw_extract_excerpt_from_html((string)$r['content'], 220);
             }
             unset($r['content']);
         }

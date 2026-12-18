@@ -82,7 +82,8 @@ function mw_handle_dashboard(string $method, string $subPath): void
             }
             $category = in_array($b['category'] ?? '', ['Academic', 'Event', 'Alert', 'General'], true) ? $b['category'] : 'General';
             $status = in_array($b['status'] ?? '', ['Published', 'Draft'], true) ? $b['status'] : 'Published';
-            $excerpt = mw_clean_text($b['excerpt'] ?? mb_substr(trim(strip_tags($content)), 0, 220, 'UTF-8'), 300);
+            $rawExcerpt = trim((string)($b['excerpt'] ?? ''));
+            $excerpt = mw_clean_text($rawExcerpt !== '' ? $rawExcerpt : mw_extract_excerpt_from_html($content, 220), 300);
             $author = mw_clean_text($b['author'] ?? $admin['fullName'], 80) ?: 'Admin MAN 2';
             $imageUrl = mw_validate_url((string)($b['imageUrl'] ?? ''), true);
             $publishDate = mw_clean_text($b['publishDate'] ?? mw_now_iso(), 40) ?: mw_now_iso();
@@ -110,7 +111,8 @@ function mw_handle_dashboard(string $method, string $subPath): void
             }
             $category = in_array($b['category'] ?? '', ['Academic', 'Event', 'Alert', 'General'], true) ? $b['category'] : 'General';
             $status = in_array($b['status'] ?? '', ['Published', 'Draft'], true) ? $b['status'] : 'Published';
-            $excerpt = mw_clean_text($b['excerpt'] ?? mb_substr(trim(strip_tags($content)), 0, 220, 'UTF-8'), 300);
+            $rawExcerpt = trim((string)($b['excerpt'] ?? ''));
+            $excerpt = mw_clean_text($rawExcerpt !== '' ? $rawExcerpt : mw_extract_excerpt_from_html($content, 220), 300);
             $author = mw_clean_text($b['author'] ?? $admin['fullName'], 80) ?: 'Admin MAN 2';
             $imageUrl = mw_validate_url((string)($b['imageUrl'] ?? ''), true);
             $publishDate = mw_clean_text($b['publishDate'] ?? mw_now_iso(), 40) ?: mw_now_iso();

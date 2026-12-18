@@ -249,3 +249,21 @@ function mw_sanitize_html(string $html): string
     }
     return $out;
 }
+
+/**
+ * Generate clean plain-text excerpt from rich HTML without gluing words across adjacent block tags.
+ */
+function mw_extract_excerpt_from_html(string $html, int $maxLen = 220): string
+{
+    if (trim($html) === '') {
+        return '';
+    }
+    $spaced = preg_replace('/<br\s*\/?>/i', ' ', $html) ?? $html;
+    $spaced = preg_replace('/<\/(p|h[1-6]|li|blockquote|div|figure|figcaption|tr|td|th)>/i', '</$1> ', $spaced) ?? $spaced;
+    $plain = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $plain = trim((string)(preg_replace('/\s+/u', ' ', $plain) ?? $plain));
+    if (mb_strlen($plain, 'UTF-8') > $maxLen) {
+        $plain = rtrim(mb_substr($plain, 0, $maxLen, 'UTF-8'));
+    }
+    return $plain;
+}

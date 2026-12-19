@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
+import { useVisualViewport } from './useVisualViewport';
 import {
   Captions,
   Columns,
@@ -39,20 +41,25 @@ const EditorSheet: React.FC<EditorSheetProps> = ({
   maxWidth = 'sm:max-w-lg',
   children,
 }) => {
-  if (!isOpen) return null;
+  const vv = useVisualViewport(isOpen);
 
-  return (
+  if (!isOpen || typeof document === 'undefined') return null;
+
+  const sheetMaxHeight = vv.isMobile ? `${Math.max(240, Math.round(vv.height * 0.9))}px` : '88dvh';
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[110] bg-slate-900/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[10010] bg-slate-900/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidth} max-h-[88dvh] flex flex-col rounded-t-[26px] sm:rounded-[26px] bg-white border border-indigo-100 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-150`}
+        style={{ maxHeight: sheetMaxHeight }}
+        className={`w-full ${maxWidth} flex flex-col rounded-t-[26px] sm:rounded-[26px] bg-white border border-indigo-100 shadow-2xl overflow-hidden`}
       >
-        <div className="px-4 sm:px-5 py-3.5 border-b border-indigo-100/80 flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-50/60 to-violet-50/40">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-indigo-100/80 flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-50/60 to-violet-50/40 shrink-0">
           <div className="min-w-0">
             <h4 className="text-sm sm:text-base font-heading font-bold text-slate-900 truncate">
               {title}
@@ -70,7 +77,8 @@ const EditorSheet: React.FC<EditorSheetProps> = ({
         </div>
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

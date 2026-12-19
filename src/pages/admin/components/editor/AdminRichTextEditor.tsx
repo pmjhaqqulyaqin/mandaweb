@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
@@ -73,6 +73,7 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
   } | null>(null);
 
   const vv = useVisualViewport(isFullscreen);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const lastEmittedRef = useRef<string>(value);
   const onChangeRef = useRef(onChange);
@@ -178,15 +179,19 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
     if (!editor) return;
     const shouldBeEditable = !sourceMode && (!vv.isMobile || isFullscreen);
     if (editor.isEditable !== shouldBeEditable) {
-      editor.setEditable(shouldBeEditable);
+      editor.setEditable(shouldBeEditable, false);
     }
   }, [editor, vv.isMobile, isFullscreen, sourceMode]);
 
-  // Kunci scroll halaman belakang ketika Focus Sheet aktif
-  useEffect(() => {
-    if (!isFullscreen || typeof document === 'undefined') return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+  // Bebaskan jebakan CSS `backdrop-filter` pada shell & kartu saat Focus Sheet aktif serta kunci scroll halaman belakang
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!isFullscreen) {
+      document.body.classList.remove('mw-editor-fullscreen-active');
+      return;
+    }
+
+    document.body.classList.add('mw-editor-fullscreen-active');
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !linkModalOpen && !tableModalOpen && !mediaModalOpen && !captionTarget) {
@@ -196,7 +201,7 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.classList.remove('mw-editor-fullscreen-active');
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isFullscreen, linkModalOpen, tableModalOpen, mediaModalOpen, captionTarget]);
@@ -204,14 +209,24 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
   // Jaga agar kursor ketik (caret) selalu ter-scroll ke area aman di atas keyboard saat viewport menyusut
   useEffect(() => {
     if (!editor || !isFullscreen) return;
-    const timer = window.setTimeout(() => {
+    const t1 = window.setTimeout(() => {
       try {
         editor.commands.scrollIntoView();
       } catch {
         // ignore if view detached
       }
     }, 120);
-    return () => window.clearTimeout(timer);
+    const t2 = window.setTimeout(() => {
+      try {
+        editor.commands.scrollIntoView();
+      } catch {
+        // ignore
+      }
+    }, 340);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [vv.height, vv.keyboardOpen, isFullscreen, editor]);
 
   const editorMetrics = useEditorState({
@@ -231,8 +246,11 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
 
   const openMobileFullscreenWithFocus = useCallback(() => {
     if (!editor || sourceMode) return;
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('mw-editor-fullscreen-active');
+    }
     // Sinkronkan setEditable + focus di dalam event handler klik agar keyboard mobile terbuka otomatis
-    editor.setEditable(true);
+    editor.setEditable(true, false);
     setIsFullscreen(true);
     window.requestAnimationFrame(() => {
       editor.commands.focus();
@@ -242,7 +260,7 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
         } catch {
           // ignore
         }
-      }, 140);
+      }, 180);
     });
   }, [editor, sourceMode]);
 
@@ -250,7 +268,18 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
     if (editor && vv.isMobile) {
       editor.commands.blur();
     }
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('mw-editor-fullscreen-active');
+    }
     setIsFullscreen(false);
+    // Gulir form ke posisi editor agar tombol Terbitkan Berita / Simpan Perubahan langsung terlihat
+    window.setTimeout(() => {
+      try {
+        wrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      } catch {
+        // ignore
+      }
+    }, 160);
   }, [editor, vv.isMobile]);
 
   const handleMediaSelect = useCallback(
@@ -356,15 +385,22 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
   }
 
   /* ── Kelas pembungkus utama: Inline Card vs Mobile/Desktop Fullscreen Zen Sheet ── */
+  const usesLayoutViewportResize =
+    typeof window !== 'undefined' &&
+    vv.offsetTop === 0 &&
+    Math.abs(window.innerHeight - vv.height) <= 12;
+
   const containerClass = isFullscreen
     ? vv.isMobile
-      ? 'fixed left-0 right-0 z-[80] bg-white flex flex-col overflow-hidden'
-      : 'fixed inset-0 z-[80] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 lg:p-6'
+      ? `fixed left-0 right-0 z-[9990] bg-white flex flex-col overflow-hidden ${
+          usesLayoutViewportResize ? 'inset-y-0' : ''
+        }`
+      : 'fixed inset-0 z-[9990] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 lg:p-6'
     : 'relative rounded-2xl border border-indigo-100/95 bg-white/95 shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-violet-400/40 focus-within:border-violet-400 transition-all';
 
-  const containerStyle =
-    isFullscreen && vv.isMobile
-      ? { top: `${vv.offsetTop}px`, height: `${vv.height}px` }
+  const containerStyle: React.CSSProperties | undefined =
+    isFullscreen && vv.isMobile && !usesLayoutViewportResize
+      ? { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: 'auto' }
       : undefined;
 
   const sheetClass = isFullscreen
@@ -375,7 +411,7 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
 
   return (
     <>
-      <div className={containerClass} style={containerStyle}>
+      <div ref={wrapperRef} className={containerClass} style={containerStyle}>
         <div className={sheetClass}>
           {/* Mobile Inline Action Bar (hanya muncul sebelum fullscreen di layar HP) */}
           {!isFullscreen && vv.isMobile && (
@@ -492,7 +528,7 @@ export const AdminRichTextEditor: React.FC<AdminRichTextEditorProps> = ({
             className={`relative overflow-y-auto bg-white transition-colors ${
               isFullscreen
                 ? vv.isMobile
-                  ? 'flex-1 px-4 pt-4 pb-20 cursor-text'
+                  ? 'flex-1 px-4 pt-3.5 pb-5 cursor-text'
                   : 'flex-1 px-6 sm:px-12 py-8 bg-slate-50/70'
                 : vv.isMobile
                   ? 'min-h-[190px] max-h-[340px] px-4 py-3.5 cursor-pointer'
